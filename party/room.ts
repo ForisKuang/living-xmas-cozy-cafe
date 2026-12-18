@@ -1,0 +1,291 @@
+import type * as Party from "partykit/server";
+import type {
+  ClientMessage,
+  PlayerState,
+  ServerMessage,
+  SpatialChatMessage,
+  Vec3,
+} from "./protocol";
+
+const NAMESPACE_RE = /^[a-z0-9-]{2,48}$/;
+const KEY_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+const MAX_CHAT_LENGTH = 180;
+const MAX_CHAT_HISTORY = 30;
+const CHAT_COOLDOWN_MS = 600;
+const MAX_EVENT_BYTES = 4096;
+const MAX_STATE_BYTES = 8192;
+const MAX_KEYS_PER_NAMESPACE = 32;
+const WORLD_BOUND = 200;
+
+function clamp(n: number, min: number, max: number): number {
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(min, Math.min(max, n));
+}
+
+function sanitizeVec3(pos: unknown, fallback: Vec3 = [0, 0, 3]): Vec3 {
+  if (!Array.isArray(pos) || pos.length !== 3) return fallback;
+  return [
+    clamp(Number(pos[0]), -WORLD_BOUND, WORLD_BOUND),
+    clamp(Number(pos[1]), -20, 50),
+    clamp(Number(pos[2]), -WORLD_BOUND, WORLD_BOUND),
+  ];
+}
+
+function sanitizeName(name: unknown): string {
+  if (typeof name !== "string") return "Guest";
+  const cleaned = name.replace(/[\r\n\t]+/g, " ").trim().slice(0, 24);
+  return cleaned.length > 0 ? cleaned : "Guest";
+}
+
+function sanitizeColor(color: unknown, fallback: string): string {
+  return typeof color === "string" && COLOR_RE.test(color) ? color : fallback;
+}
+
+function jsonByteLength(value: unknown): number {
+  try {
+    return new TextEncoder().encode(JSON.stringify(value)).length;
+  } catch {
+    return Number.POSITIVE_INFINITY;
+  }
+}
+
+export default class CozyRoomServer implements Party.Server {
+  private players = new Map<string, PlayerState>();
+  private recentChat: SpatialChatMessage[] = [];
+  private roomState = new Map<string, Record<string, unknown>>();
+  private lastChatAt = new Map<string, number>();
+  private eventWindow = new Map<string, { count: number; resetAt: number }>();
+
+  constructor(readonly room: Party.Room) {}
+
+  private send(conn: Party.Connection, msg: ServerMessage) {
+    conn.send(JSON.stringify(msg));
+  }
+
+  private broadcast(msg: ServerMessage, exclude?: string[]) {
+    this.room.broadcast(JSON.stringify(msg), exclude);
+  }
+
+  private checkEventRateLimit(connId: string): boolean {
+    const now = Date.now();
+    const entry = this.eventWindow.get(connId);
+    if (!entry || now > entry.resetAt) {
+      this.eventWindow.set(connId, { count: 1, resetAt: now + 1000 });
+      return true;
+    }
+    if (entry.count >= 20) return false;
+    entry.count += 1;
+    return true;
+  }
+
+  onConnect(conn: Party.Connection) {
+    const playersObj: Record<string, PlayerState> = {};
+    for (const [id, p] of this.players.entries()) {
+      playersObj[id] = p;
+    }
+
+    const roomStateObj: Record<string, Record<string, unknown>> = {};
+    for (const [ns, data] of this.roomState.entries()) {
+      roomStateObj[ns] = data;
+    }
+
+    this.send(conn, {
+      type: "welcome",
+      selfId: conn.id,
+      players: playersObj,
+      recentChat: this.recentChat,
+      roomState: roomStateObj,
+    });
+  }
+
+  onClose(conn: Party.Connection) {
+    if (this.players.delete(conn.id)) {
+      this.broadcast({ type: "player_left", id: conn.id });
+    }
+    this.lastChatAt.delete(conn.id);
+    this.eventWindow.delete(conn.id);
+  }
+
+  onMessage(raw: string, sender: Party.Connection) {
+    let msg: ClientMessage;
+    try {
+      msg = JSON.parse(raw) as ClientMessage;
+    } catch {
+      this.send(sender, {
+        type: "error",
+        code: "INVALID_JSON",
+        message: "Malformed message",
+      });
+      return;
+    }
+
+    if (!msg || typeof msg.type !== "string") return;
+
+    switch (msg.type) {
+      case "join": {
+        const player: PlayerState = {
+          id: sender.id,
+          name: sanitizeName(msg.name),
+          color: sanitizeColor(msg.color, "#c2410c"),
+          hatColor: sanitizeColor(msg.hatColor, "#b91c1c"),
+          position: sanitizeVec3(msg.position, [0, 0, 3]),
+          rotationY: 0,
+          heldItem: null,
+          role: null,
+          joinedAt: Date.now(),
+        };
+        this.players.set(sender.id, player);
+        this.broadcast({ type: "player_joined", player });
+        break;
+      }
+
+      case "move": {
+        const existing = this.players.get(sender.id);
+        if (!existing) return;
+        existing.position = sanitizeVec3(msg.position, existing.position);
+        existing.rotationY = Number.isFinite(msg.rotationY)
+          ? msg.rotationY
+          : existing.rotationY;
+        this.broadcast(
+          { type: "player_updated", player: existing },
+          [sender.id],
+        );
+        break;
+      }
+
+      case "update_profile": {
+        const existing = this.players.get(sender.id);
+        if (!existing) return;
+        if (msg.name !== undefined) {
+          existing.name = sanitizeName(msg.name);
+        }
+        if (msg.heldItem !== undefined) {
+          existing.heldItem =
+            typeof msg.heldItem === "string"
+              ? msg.heldItem.trim().slice(0, 40) || null
+              : null;
+        }
+        if (msg.role !== undefined) {
+          existing.role =
+            typeof msg.role === "string"
+              ? msg.role.trim().slice(0, 32) || null
+              : null;
+        }
+        this.broadcast({ type: "player_updated", player: existing });
+        break;
+      }
+
+      case "chat": {
+        const existing = this.players.get(sender.id);
+        if (!existing) return;
+        const now = Date.now();
+        const prev = this.lastChatAt.get(sender.id) ?? 0;
+        if (now - prev < CHAT_COOLDOWN_MS) {
+          this.send(sender, {
+            type: "error",
+            code: "RATE_LIMITED",
+            message: "Slow down a little—cozy tavern pace!",
+          });
+          return;
+        }
+        if (typeof msg.text !== "string") return;
+        const text = msg.text.replace(/[\r\n]+/g, " ").trim().slice(0, MAX_CHAT_LENGTH);
+        if (!text) return;
+
+        this.lastChatAt.set(sender.id, now);
+        const chatMsg: SpatialChatMessage = {
+          id: `${now}-${sender.id.slice(0, 6)}`,
+          senderId: sender.id,
+          senderName: existing.name,
+          text,
+          position: [...existing.position] as Vec3,
+          timestamp: now,
+        };
+        this.recentChat.push(chatMsg);
+        if (this.recentChat.length > MAX_CHAT_HISTORY) {
+          this.recentChat.shift();
+        }
+        this.broadcast({ type: "chat", message: chatMsg });
+        break;
+      }
+
+      case "ns_event": {
+        if (!this.checkEventRateLimit(sender.id)) return;
+        if (!NAMESPACE_RE.test(msg.namespace) || !KEY_RE.test(msg.event)) {
+          this.send(sender, {
+            type: "error",
+            code: "INVALID_NAMESPACE",
+            message: "Invalid namespace or event name",
+          });
+          return;
+        }
+        if (jsonByteLength(msg.payload) > MAX_EVENT_BYTES) {
+          this.send(sender, {
+            type: "error",
+            code: "PAYLOAD_TOO_LARGE",
+            message: "Event payload exceeds 4KB limit",
+          });
+          return;
+        }
+        this.broadcast({
+          type: "ns_event",
+          namespace: msg.namespace,
+          event: msg.event,
+          payload: msg.payload,
+          senderId: sender.id,
+          timestamp: Date.now(),
+        });
+        break;
+      }
+
+      case "ns_state_set": {
+        if (!this.checkEventRateLimit(sender.id)) return;
+        if (!NAMESPACE_RE.test(msg.namespace) || !KEY_RE.test(msg.key)) {
+          this.send(sender, {
+            type: "error",
+            code: "INVALID_NAMESPACE",
+            message: "Invalid namespace or key",
+          });
+          return;
+        }
+        if (jsonByteLength(msg.value) > MAX_STATE_BYTES) {
+          this.send(sender, {
+            type: "error",
+            code: "PAYLOAD_TOO_LARGE",
+            message: "State value exceeds 8KB limit",
+          });
+          return;
+        }
+        let bucket = this.roomState.get(msg.namespace);
+        if (!bucket) {
+          bucket = {};
+          this.roomState.set(msg.namespace, bucket);
+        }
+        if (
+          !(msg.key in bucket) &&
+          Object.keys(bucket).length >= MAX_KEYS_PER_NAMESPACE
+        ) {
+          this.send(sender, {
+            type: "error",
+            code: "NAMESPACE_FULL",
+            message: "Namespace key limit reached",
+          });
+          return;
+        }
+        bucket[msg.key] = msg.value;
+        this.broadcast({
+          type: "ns_state_updated",
+          namespace: msg.namespace,
+          key: msg.key,
+          value: msg.value,
+          senderId: sender.id,
+        });
+        break;
+      }
+    }
+  }
+}
+
+CozyRoomServer satisfies Party.Worker;

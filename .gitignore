@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+
+# PartyKit
+.partykit/
+
+# Generated content registry (rebuilt automatically before dev/build/typecheck)
+src/core/generated-content.ts
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Testing
+playwright-report/
+test-results/
+smoke-screenshots/
+
+# OS / misc
+.DS_Store
+*.log

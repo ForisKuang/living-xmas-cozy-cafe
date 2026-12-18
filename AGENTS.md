@@ -1,0 +1,53 @@
+# AGENTS.md — Contributor Guide for Coding Agents
+
+Welcome to **Living Xmas Cozy Cafe**, an open multiplayer 3D winter tavern where anyone can open a PR with a coding agent and see their creation auto-deployed live.
+
+## 1. Where You May Edit (Zero-Conflict Plugin Architecture)
+
+Only add or edit files inside **`src/content/`** for auto-approved community PRs:
+
+* **Add a 3D Room**: `src/content/rooms/<your-slug>/index.tsx` (default export `defineRoom(...)`)
+* **Add a 3D Interactable**: `src/content/interactables/<your-slug>/index.tsx` (default export `defineInteractable(...)`)
+
+Folder slugs must match `^[a-z0-9-]{2,48}$`. You **never** need to edit a central registry file—`pnpm generate:content` auto-discovers every module before `dev`, `typecheck`, and `build`.
+
+### Locked Paths (Require Human Maintainer Approval)
+Do **not** edit `party/`, `src/core/`, `src/sdk/`, `src/app/`, `scripts/`, `.github/`, `supabase/`, `package.json`, or root config files unless explicitly asked by the maintainer.
+
+## 2. World SDK (`@sdk`)
+
+Import everything from `@sdk` (never import from `@/core/*`):
+
+* `defineRoom({ slug, title, description, spawnPosition, bounds, portals, Component })`
+* `defineInteractable({ slug, roomSlug, title, promptLabel, position, interactionRadius, Component, Overlay })`
+* `useWorld()` — `{ roomSlug, selfId, selfPlayer, players, connected, switchRoom, updateProfile }`
+* `useSpatialChat()` — `{ messages, sendChat, hearingRadius }`
+* `useRoomLiveState<T>(namespace, key, initialValue)` — real-time ephemeral room state via PartyKit (great for live orders, turns, seating)
+* `useRoomEvent<T>(namespace, event, handler)` / `useEmitRoomEvent(namespace)` — real-time PartyKit events
+* `usePersistentState<T>(namespace, key, initialValue)` — durable Supabase-backed JSON state via `/api/state/[namespace]/[key]` (great for guestbooks, tip jars, high scores)
+
+Always pass your own folder slug as `namespace` so modules never overwrite each other's state.
+
+## 3. 3D & Cozy Design Conventions
+
+* **Coordinate System**: Y-up, floor at `y = 0`, 1 unit ≈ 1 meter. Keep player spawn points clear of obstacles.
+* **Procedural Low-Poly First**: Build 3D props with Three.js / React Three Fiber primitives (`boxGeometry`, `cylinderGeometry`, `coneGeometry`, `sphereGeometry`, etc.). Do not rely on external CDN URLs or large binary assets.
+* **Performance Budget**: Keep rooms lightweight (< 3 dynamic `pointLight`s per room, reasonable mesh counts, clean up any timers/listeners).
+* **Cozy Winter Spirit**: Warm lighting, playful interactions, welcoming vibe. No jump scares, flashing strobes, loud/unsolicited audio, NSFW content, ads, or griefing mechanics (trapping players, chat spam).
+
+## 4. Hard Security Rules (Enforced by ESLint + CI)
+
+Inside `src/content/**`:
+* No `eval`, `new Function`, or `dangerouslySetInnerHTML`.
+* No direct `fetch`, `XMLHttpRequest`, or `WebSocket` calls—use `@sdk` hooks.
+* No `document.cookie`, `window.location` redirects, or `localStorage` access.
+* No new npm dependencies.
+
+## 5. Before Opening Your PR
+
+Run locally and verify all pass with zero errors:
+```bash
+pnpm typecheck
+pnpm lint
+pnpm build
+```

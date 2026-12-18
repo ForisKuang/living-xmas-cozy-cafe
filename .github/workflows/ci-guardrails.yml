@@ -1,0 +1,76 @@
+name: CI Guardrails
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+jobs:
+  path-guardrail:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      content_only: ${{ steps.check.outputs.content_only }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check modified paths
+        id: check
+        run: |
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+          FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "Changed files:"
+          echo "$FILES"
+          NON_CONTENT=$(echo "$FILES" | grep -Ev '^src/content/(rooms|interactables)/' || true)
+          if [ -n "$NON_CONTENT" ]; then
+            echo "content_only=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR modifies locked files outside src/content/ — human maintainer review required."
+            echo "$NON_CONTENT"
+          else
+            echo "content_only=true" >> "$GITHUB_OUTPUT"
+            echo "All changes are inside src/content/ (eligible for Autoapprover)."
+          fi
+
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Security & Code Lint
+        run: pnpm lint
+
+      - name: Production Build
+        run: pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install chromium --with-deps
+
+      - name: WebGL Smoke Test
+        run: pnpm test:smoke
+
+      - name: Upload Smoke Screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tavern-smoke-screenshot
+          path: smoke-screenshots/
+          if-no-files-found: ignore

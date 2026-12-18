@@ -1,0 +1,61 @@
+import { expect, test } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+
+test("tavern 3D world boots cleanly with spatial chat and bar interaction", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  const consoleErrors: string[] = [];
+
+  page.on("pageerror", (err) => {
+    pageErrors.push(err.message);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      const text = msg.text();
+      // Ignore PartyKit WebSocket reconnect logs when smoke-testing Next.js standalone
+      if (!text.includes("1999") && !text.includes("WebSocket")) {
+        consoleErrors.push(text);
+      }
+    }
+  });
+
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+
+  // Verify HUD, 3D canvas, and 3D scene labels render
+  await expect(page.getByText("The Hearth & Mug Tavern")).toBeVisible();
+  await expect(page.locator('[data-testid="world-canvas"] canvas')).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByText("Tavern Bar")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Backroom Arcade")).toBeVisible();
+
+  // Send a spatial chat message
+  const chatInput = page.getByPlaceholder("Say something cozy...");
+  await chatInput.fill("Happy holidays from CI!");
+  await chatInput.press("Enter");
+  await expect(page.getByText("Happy holidays from CI!").first()).toBeVisible();
+
+  // Let WebGL render a couple frames before screenshot
+  await page.waitForTimeout(400);
+
+  // Verify Supabase / fallback state API responds cleanly
+  const stateRes = await page.request.put("/api/state/smoke-test/ping", {
+    data: { value: { ok: true } },
+  });
+  expect(stateRes.ok()).toBeTruthy();
+
+  // Capture screenshot artifact for PR review
+  const outDir = path.join(process.cwd(), "smoke-screenshots");
+  fs.mkdirSync(outDir, { recursive: true });
+  await page.screenshot({ path: path.join(outDir, "tavern-smoke.png") });
+
+  expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toEqual(
+    [],
+  );
+  expect(
+    consoleErrors,
+    `Console errors: ${consoleErrors.join("; ")}`,
+  ).toEqual([]);
+});

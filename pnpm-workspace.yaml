@@ -1,0 +1,7 @@
+minimumReleaseAgeExclude:
+  - playwright-core@1.66.1
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: true
