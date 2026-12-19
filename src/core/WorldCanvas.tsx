@@ -53,7 +53,7 @@ function PortalMarker({ portal }: { portal: PortalDefinition }) {
           opacity={0.75}
         />
       </mesh>
-      <Html position={[0, 2.2, 0.2]} center distanceFactor={11}>
+      <Html position={[0, 2.2, 0.2]} center distanceFactor={11} zIndexRange={[1, 0]}>
         <button
           type="button"
           onClick={handleClick}

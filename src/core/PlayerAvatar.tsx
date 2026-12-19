@@ -75,6 +75,7 @@ export function PlayerAvatar({ player, isSelf, bubble }: PlayerAvatarProps) {
         position={[0, 2.05, 0]}
         center
         distanceFactor={10}
+        zIndexRange={[1, 0]}
         style={{ pointerEvents: "none" }}
       >
         <div className="flex flex-col items-center gap-1 select-none">

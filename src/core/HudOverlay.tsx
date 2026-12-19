@@ -50,7 +50,7 @@ export function HudOverlay() {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4">
+    <div className="pointer-events-none fixed inset-0 z-50 flex flex-col justify-between p-4">
       {/* Top Bar */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="pointer-events-auto rounded-2xl border border-amber-200/20 bg-stone-950/80 px-4 py-2.5 text-amber-50 shadow-xl backdrop-blur">

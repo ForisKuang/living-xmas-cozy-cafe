@@ -89,7 +89,7 @@ function BarCounterMesh({ isNear, openOverlay }: InteractableComponentProps) {
         intensity={1.8}
         distance={7}
       />
-      <Html position={[0, 2.05, 0]} center distanceFactor={10}>
+      <Html position={[0, 2.05, 0]} center distanceFactor={10} zIndexRange={[1, 0]}>
         <button
           type="button"
           onClick={openOverlay}
