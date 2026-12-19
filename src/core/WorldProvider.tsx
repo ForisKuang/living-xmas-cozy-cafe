@@ -24,6 +24,7 @@ import type {
   SpatialChatEntry,
 } from "@/sdk/types";
 import { ALL_INTERACTABLES, ALL_ROOMS } from "./generated-content";
+import { consumeReloadSnapshot, saveReloadSnapshot } from "./reloadSnapshot";
 
 const HEARING_RADIUS = 12;
 const FULL_CLARITY_RADIUS = 5;
@@ -56,6 +57,12 @@ type EventHandler = (
   meta: { senderId: string; timestamp: number },
 ) => void;
 
+export interface SpawnPose {
+  roomSlug: string;
+  position: Vec3;
+  rotationY: number;
+}
+
 export interface WorldContextValue {
   roomSlug: string;
   activeRoom: RoomDefinition;
@@ -64,6 +71,7 @@ export interface WorldContextValue {
   disabledSlugs: Set<string>;
   selfId: string;
   selfPlayer: PlayerState;
+  spawnPose: SpawnPose;
   players: Record<string, PlayerState>;
   connected: boolean;
   spatialChat: SpatialChatEntry[];
@@ -76,6 +84,7 @@ export interface WorldContextValue {
   setActivePortalPrompt: (portal: PortalDefinition | null) => void;
   nearestInteractable: InteractableDefinition | null;
   switchRoom: (slug: string) => void;
+  reloadInPlace: () => void;
   moveLocalPlayer: (position: Vec3, rotationY: number) => void;
   updateProfile: (patch: {
     name?: string;
@@ -162,6 +171,15 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     role: null as string | null,
   });
 
+  const restoredPoseRef = useRef<SpawnPose | null>(null);
+  const didInitMountRef = useRef(false);
+
+  const [spawnPose, setSpawnPose] = useState<SpawnPose>(() => ({
+    roomSlug: defaultRoom?.slug ?? "tavern",
+    position: [...(defaultRoom?.spawnPosition ?? ([0, 0, 3] as Vec3))],
+    rotationY: 0,
+  }));
+
   const [players, setPlayers] = useState<Record<string, PlayerState>>(() => ({
     "local-guest": {
       id: "local-guest",
@@ -176,8 +194,65 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     },
   }));
 
-  // Assign a friendly random guest handle & winter colors on client mount (avoids SSR hydration mismatch)
+  // Restore reload-in-place snapshot if present, otherwise assign a random guest handle & winter colors
   useEffect(() => {
+    if (didInitMountRef.current) return;
+    didInitMountRef.current = true;
+
+    const restored = consumeReloadSnapshot();
+    if (restored) {
+      const targetRoom =
+        ALL_ROOMS.find((r) => r.slug === restored.roomSlug) ?? defaultRoom;
+      const bounds = targetRoom?.bounds;
+      const clampedPos: Vec3 = bounds
+        ? [
+            Math.max(bounds.minX, Math.min(bounds.maxX, restored.position[0])),
+            restored.position[1],
+            Math.max(bounds.minZ, Math.min(bounds.maxZ, restored.position[2])),
+          ]
+        : [...restored.position];
+      const targetSlug = targetRoom?.slug ?? "tavern";
+      const pose: SpawnPose = {
+        roomSlug: targetSlug,
+        position: clampedPos,
+        rotationY: restored.rotationY,
+      };
+
+      localPlayerRef.current = {
+        name: restored.name,
+        color: restored.color,
+        hatColor: restored.hatColor,
+        position: [...clampedPos],
+        rotationY: restored.rotationY,
+        heldItem: restored.heldItem,
+        role: restored.role,
+      };
+      restoredPoseRef.current = pose;
+      setSpawnPose(pose);
+      if (targetSlug !== roomSlug) {
+        setRoomSlug(targetSlug);
+      }
+      setPlayers((prev) => {
+        const cur = prev["local-guest"];
+        if (!cur) return prev;
+        return {
+          ...prev,
+          "local-guest": {
+            ...cur,
+            name: restored.name,
+            color: restored.color,
+            hatColor: restored.hatColor,
+            position: clampedPos,
+            rotationY: restored.rotationY,
+            heldItem: restored.heldItem,
+            role: restored.role,
+            joinedAt: Date.now(),
+          },
+        };
+      });
+      return;
+    }
+
     const nextName = `Guest-${Math.floor(100 + Math.random() * 900)}`;
     const nextColor = randomFrom(SWEATER_COLORS);
     const nextHat = randomFrom(HAT_COLORS);
@@ -201,6 +276,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
         },
       };
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [rawChat, setRawChat] = useState<SpatialChatMessage[]>([]);
@@ -244,13 +320,22 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
 
   // Connect to PartyKit room whenever roomSlug changes
   useEffect(() => {
-    const spawn: Vec3 = [
-      ...(activeRoom?.spawnPosition ?? ([0, 0, 3] as Vec3)),
-    ] as Vec3;
+    const restoredForRoom =
+      restoredPoseRef.current?.roomSlug === activeRoom.slug
+        ? restoredPoseRef.current
+        : null;
+    if (restoredForRoom) {
+      restoredPoseRef.current = null;
+    }
+    const spawn: Vec3 = restoredForRoom
+      ? ([...restoredForRoom.position] as Vec3)
+      : ([...(activeRoom?.spawnPosition ?? ([0, 0, 3] as Vec3))] as Vec3);
+    const initialRotationY = restoredForRoom?.rotationY ?? 0;
+
     localPlayerRef.current = {
       ...localPlayerRef.current,
       position: spawn,
-      rotationY: 0,
+      rotationY: initialRotationY,
     };
     setActiveInteractableSlug(null);
     setActivePortalPrompt(null);
@@ -399,7 +484,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
 
   const moveLocalPlayer = useCallback(
     (position: Vec3, rotationY: number) => {
-      localPlayerRef.current.position = position;
+      localPlayerRef.current.position = [...position];
       localPlayerRef.current.rotationY = rotationY;
       setPlayers((prev) => {
         const current = localPlayerRef.current;
@@ -533,12 +618,32 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
 
   const switchRoom = useCallback(
     (slug: string) => {
-      if (rooms.some((r) => r.slug === slug)) {
-        setRoomSlug(slug);
-      }
+      const target = rooms.find((r) => r.slug === slug);
+      if (!target) return;
+      restoredPoseRef.current = null;
+      setSpawnPose({
+        roomSlug: target.slug,
+        position: [...target.spawnPosition],
+        rotationY: 0,
+      });
+      setRoomSlug(slug);
     },
     [rooms],
   );
+
+  const reloadInPlace = useCallback(() => {
+    saveReloadSnapshot({
+      roomSlug: activeRoom.slug,
+      position: selfPlayer.position,
+      rotationY: selfPlayer.rotationY,
+      name: selfPlayer.name,
+      color: selfPlayer.color,
+      hatColor: selfPlayer.hatColor,
+      heldItem: selfPlayer.heldItem,
+      role: selfPlayer.role,
+    });
+    window.location.reload();
+  }, [activeRoom.slug, selfPlayer]);
 
   // Annotate chat with 3D spatial distance & clarity
   const spatialChat: SpatialChatEntry[] = useMemo(() => {
@@ -599,6 +704,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     disabledSlugs,
     selfId,
     selfPlayer,
+    spawnPose,
     players,
     connected,
     spatialChat,
@@ -611,6 +717,7 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
     setActivePortalPrompt,
     nearestInteractable,
     switchRoom,
+    reloadInPlace,
     moveLocalPlayer,
     updateProfile,
     sendChat,
