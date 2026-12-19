@@ -71,6 +71,7 @@ export function useLocalPlayer(
       patchLocal({
         name, color, hatColor,
         avatarId: snapshot.avatarId ?? current.current.avatarId,
+        outfit: snapshot.outfit ?? current.current.outfit,
         heldItem: portionsLeft === 0 ? null : heldItem,
         portionsLeft: portionsLeft || undefined,
       });
@@ -78,11 +79,11 @@ export function useLocalPlayer(
   }, [patchLocal]);
 
   const reload = useCallback((roomSlug: string) => {
-    const { name, avatarId, color, hatColor, rotationY, seatId, heldItem, portionsLeft, role } = current.current;
+    const { name, avatarId, outfit, color, hatColor, rotationY, seatId, heldItem, portionsLeft, role } = current.current;
     // Reclaim the cushion on join, with the approach as a safe fallback if
     // it disappeared or somebody else took it during the reload.
     saveReloadSnapshot({
-      roomSlug, name, avatarId, color, hatColor, rotationY, seatId, heldItem, portionsLeft, role,
+      roomSlug, name, avatarId, outfit, color, hatColor, rotationY, seatId, heldItem, portionsLeft, role,
       position: lastStanding.current,
     });
     window.location.reload();
@@ -176,10 +177,10 @@ export function useLocalPlayer(
   }, [move, updateProfile]);
 
   const join = useCallback(() => {
-    const { name, avatarId, color, hatColor, position, rotationY, seatId, role, heldItem, portionsLeft, order } = current.current;
+    const { name, avatarId, outfit, color, hatColor, position, rotationY, seatId, role, heldItem, portionsLeft, order } = current.current;
     // Send the remaining portions with the item. A later drop from a full
     // cup would appear to other guests as an extra sip on arrival.
-    send({ type: "join", name, avatarId, color, hatColor, position: lastStanding.current, rotationY, heldItem, portionsLeft, role });
+    send({ type: "join", name, avatarId, outfit, color, hatColor, position: lastStanding.current, rotationY, heldItem, portionsLeft, role });
     if (seatId) send({ type: "move", position, rotationY, seatId });
     if (order) send({ type: "update_profile", order });
   }, [send]);

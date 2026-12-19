@@ -119,6 +119,7 @@ export function PlayerAvatar({ player, isSelf, bubble, seat, item }: PlayerAvata
             avatarId={player.avatarId}
             color={player.color}
             hatColor={player.hatColor}
+            outfit={player.outfit}
             heldItem={player.heldItem}
             portionsLeft={player.portionsLeft}
             item={item}

@@ -14,6 +14,7 @@ import type {
 } from "./protocol";
 import { EMOTE_COOLDOWN_MS, EMOTE_EVENT, EMOTE_NAMESPACE, isEmote } from "../src/core/avatars/emotes";
 import { resolveAvatar } from "../src/core/avatars/catalog";
+import { sanitizeOutfit } from "../src/core/avatars/outfits";
 
 const NAMESPACE_RE = /^[a-z0-9-]{2,48}$/;
 const KEY_RE = /^[a-zA-Z0-9._-]{1,64}$/;
@@ -291,6 +292,7 @@ export class CozyRoomServer extends Server<Env> {
           name: sanitizeName(msg.name),
           color: sanitizeColor(msg.color, "#c2410c"),
           avatarId: resolveAvatar(msg.avatarId),
+          outfit: sanitizeOutfit(msg.outfit),
           hatColor: sanitizeColor(msg.hatColor, "#b91c1c"),
           position: sanitizeVec3(msg.position, [0, 0, 3]),
           rotationY:
@@ -343,6 +345,9 @@ export class CozyRoomServer extends Server<Env> {
         if (!existing) return;
         if (msg.avatarId !== undefined) {
           existing.avatarId = resolveAvatar(msg.avatarId);
+        }
+        if (msg.outfit !== undefined) {
+          existing.outfit = sanitizeOutfit(msg.outfit, existing.outfit);
         }
         if (msg.name !== undefined) {
           existing.name = sanitizeName(msg.name);
