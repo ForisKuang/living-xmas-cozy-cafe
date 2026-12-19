@@ -29,12 +29,13 @@ You **never** need to edit a central registry file—`pnpm generate:content` aut
 ### 3. Verify locally before opening your PR
 
 ```bash
-pnpm typecheck
-pnpm lint
+pnpm verify                         # Fast parallel content validation, typecheck & lint (~3s)
 pnpm build
+pnpm test:smoke                     # Playwright WebGL smoke test (dev or prod)
+pnpm screenshot:content --changed   # Capture PNGs of your new rooms/interactables
 ```
 
-All three commands must pass with zero errors. (CI also runs `pnpm test:smoke`, a Playwright WebGL smoke test.)
+`pnpm verify` (which runs `pnpm test:content`, `pnpm typecheck`, and `pnpm lint`) and `pnpm build` must pass with zero errors. (CI also runs `pnpm test:smoke`, a Playwright WebGL smoke test.)
 
 ### 4. Open a Pull Request
 

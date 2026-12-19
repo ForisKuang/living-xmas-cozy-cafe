@@ -292,6 +292,39 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
   const socketRef = useRef<PartySocket | null>(null);
   const lastMoveSentRef = useRef<number>(0);
   const eventListenersRef = useRef<Map<string, Set<EventHandler>>>(new Map());
+  const pendingInteractableRef = useRef<{
+    slug: string;
+    roomSlug: string;
+  } | null>(null);
+
+  // Support deep-linking via ?room=<slug>&interactable=<slug> for testing & screenshot capture
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedInteractable = params.get("interactable");
+    const requestedRoom = params.get("room");
+
+    if (requestedInteractable) {
+      const target = ALL_INTERACTABLES.find(
+        (item) => item.slug === requestedInteractable,
+      );
+      if (target) {
+        pendingInteractableRef.current = {
+          slug: target.slug,
+          roomSlug: target.roomSlug,
+        };
+        if (target.roomSlug !== roomSlug) {
+          setRoomSlug(target.roomSlug);
+        }
+        return;
+      }
+    }
+
+    if (requestedRoom && ALL_ROOMS.some((r) => r.slug === requestedRoom)) {
+      setRoomSlug(requestedRoom);
+    }
+    // Intentionally run once on client mount to honor initial query params
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Fetch runtime kill-switch once on mount
   useEffect(() => {
@@ -300,7 +333,11 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { disabled?: string[] } | null) => {
         if (active && data?.disabled) {
-          setDisabledSlugs(new Set(data.disabled));
+          const disabled = new Set(data.disabled);
+          setDisabledSlugs(disabled);
+          setActiveInteractableSlug((cur) =>
+            cur && disabled.has(cur) ? null : cur,
+          );
         }
       })
       .catch(() => {
@@ -337,7 +374,13 @@ export function WorldProvider({ children }: { children: React.ReactNode }) {
       position: spawn,
       rotationY: initialRotationY,
     };
-    setActiveInteractableSlug(null);
+    const pendingInteractable = pendingInteractableRef.current;
+    if (pendingInteractable && pendingInteractable.roomSlug === activeRoom.slug) {
+      pendingInteractableRef.current = null;
+      setActiveInteractableSlug(pendingInteractable.slug);
+    } else {
+      setActiveInteractableSlug(null);
+    }
     setActivePortalPrompt(null);
     setRawChat([]);
     setRoomState({});
