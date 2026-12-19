@@ -71,6 +71,7 @@ test("live update notice collapses rapid deploys and reloads player in place", a
   await page.getByRole("button", { name: /^Rename / }).click();
   const nameInput = page.getByLabel("Display name");
   await nameInput.fill("Mochi");
+  await page.getByRole("button", { name: "Yuzu Capybara" }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: "Rename Mochi" })).toBeVisible();
 
@@ -92,13 +93,22 @@ test("live update notice collapses rapid deploys and reloads player in place", a
   // Resume real timers before reloading so Next.js hydration and navigation complete cleanly
   await page.clock.resume();
 
+  // Isolate snapshot restoration from the ordinary localStorage preference.
+  await page.evaluate(() => localStorage.setItem("cozy-cafe:avatar", "snow-fox"));
+
   // Click "Reload in place" and verify profile is restored & sessionStorage cleared
   await Promise.all([
     page.waitForEvent("domcontentloaded"),
     status.getByRole("button", { name: "Reload in place" }).click(),
   ]);
 
-  await expect(page.getByRole("button", { name: "Rename Mochi" })).toBeVisible();
+  const profile = page.getByRole("button", { name: "Rename Mochi" });
+  await expect(profile).toBeVisible();
+  await profile.click();
+  await expect(page.getByRole("button", { name: "Yuzu Capybara" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const leftoverSnapshot = await page.evaluate(() =>
     window.sessionStorage.getItem("cozy-cafe:reload-snapshot:v1"),
   );
