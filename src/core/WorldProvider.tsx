@@ -30,6 +30,7 @@ import { ALL_INTERACTABLES, ALL_ROOMS } from "./generated-content";
 import { buildFloor, findSeat, type Floor } from "./floor";
 import { consumeReloadSnapshot, type ReloadSnapshot } from "./reloadSnapshot";
 import { useTavernAudio } from "./useTavernAudio";
+import { EMOTE_EVENT, EMOTE_NAMESPACE } from "./avatars/emotes";
 import { isAvatarId } from "./avatars/catalog";
 import { useLocalPlayer } from "./useLocalPlayer";
 
@@ -87,7 +88,7 @@ function distance3D(a: Vec3, b: Vec3): number {
 
 type EventHandler = (
   payload: unknown,
-  meta: { senderId: string; timestamp: number },
+  meta: { senderId: string; timestamp: number; position?: Vec3 },
 ) => void;
 
 export interface WorldContextValue {
@@ -452,6 +453,8 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
           break;
         }
         case "ns_event": {
+          // Emotes play locally on input. A late echo could restart a cancelled gesture.
+          if (msg.namespace === EMOTE_NAMESPACE && msg.event === EMOTE_EVENT && msg.senderId === localPlayer.current.id) break;
           const key = `${msg.namespace}:${msg.event}`;
           const listeners = eventListenersRef.current.get(key);
           if (listeners) {
@@ -459,6 +462,7 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
               fn(msg.payload, {
                 senderId: msg.senderId,
                 timestamp: msg.timestamp,
+                position: present.get(msg.senderId)?.position,
               });
             }
           }
@@ -513,19 +517,24 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
   const emitNamespaceEvent = useCallback(
     (namespace: string, event: string, payload: unknown) => {
       if (socketRef.current?.readyState === WebSocket.OPEN) {
+        const emote = namespace === EMOTE_NAMESPACE && event === EMOTE_EVENT;
+        // A walk uses undefined until its final, unthrottled move sends
+        // null. Flush any pending step first so observers see it in order.
+        if (emote && localPlayer.current.seatId === undefined) {
+          const { position, rotationY } = localPlayer.current;
+          sendSocket({ type: "move", position, rotationY });
+        }
         sendSocket({ type: "ns_event", namespace, event, payload });
-      } else {
-        const listeners = eventListenersRef.current.get(
-          `${namespace}:${event}`,
-        );
-        if (listeners) {
-          for (const fn of listeners) {
-            fn(payload, { senderId: selfId, timestamp: Date.now() });
-          }
+        if (!emote) return;
+      }
+      const listeners = eventListenersRef.current.get(`${namespace}:${event}`);
+      if (listeners) {
+        for (const fn of listeners) {
+          fn(payload, { senderId: selfId, timestamp: Date.now(), position: localPlayer.current.position });
         }
       }
     },
-    [selfId, sendSocket],
+    [selfId, sendSocket, localPlayer],
   );
 
   const subscribeNamespaceEvent = useCallback(
