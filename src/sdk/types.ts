@@ -23,6 +23,10 @@ export interface Seat {
   /** Top of the cushion, in meters above the floor. */
   height: number;
   rotationY: number;
+  /** Render the seat in its own local space for exact pointer hits on the entire model. */
+  Component?: ComponentType;
+  /** Optional pointer target relative to the cushion top, facing along the seat's local Z axis. */
+  backrest?: { width: number; height: number; depth: number; setback: number; tilt: number; rotationY?: number };
   /** Optional side view for seats facing away from the camera. */
   viewAngle?: number;
 }
@@ -90,6 +94,8 @@ export interface InteractableDefinition extends Furnishings {
   roomSlug: string;
   title: string;
   promptLabel?: string;
+  /** Local tooltip anchor and horizontal halo radii, in meters. */
+  cue?: { anchor: Vec3; radii: [number, number] };
   position: Vec3;
   /** A voluntary standing position in local coordinates, e.g. behind a bar. */
   workstation?: { x: number; z: number; rotationY: number };

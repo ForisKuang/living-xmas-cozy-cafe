@@ -83,12 +83,16 @@ test("menu, profile and chime preferences survive a fresh visit", async ({ page,
 
 test("changing rooms and editing one preference preserve another tab's changes", async ({ page, context }) => {
   test.setTimeout(90_000);
+  // Limit software WebGL work while both tabs render the tavern.
+  const viewport = { width: 768, height: 540 };
+  await page.setViewportSize(viewport);
   const key = "cozy-cafe:guest-profile:v1";
   const readProfile = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
   await page.goto("/");
   await expect.poll(readProfile).toMatchObject({ soundMuted: false });
   const original = await readProfile();
   const other = await context.newPage();
+  await other.setViewportSize(viewport);
   await other.goto("/");
   await other.getByRole("button", { name: /change character/ }).click();
   await other.getByLabel("Display name").fill("Juniper");
@@ -151,15 +155,14 @@ test("phone HUD and menu fit both narrow widths and walking away hides nearby la
     }));
   });
   await page.reload();
-  const cat = world.getByRole("button", { name: /Cinnamon the Cafe Cat/ });
+  const cat = world.getByRole("button", { name: "Pet Cinnamon" });
   await expect(cat).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("button", { name: /Pet the sleeping cat/ })).toBeVisible();
-  await expect(cat).toBeInViewport();
-  await expect(cat).not.toHaveAttribute("data-clipped", "");
+  await expect(cat).toHaveAttribute("aria-keyshortcuts", "E");
+  await expect(cat).toBeInViewport({ ratio: 1 });
   await expect.poll(() => cat.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.8);
   await page.screenshot({ path: "smoke-screenshots/proximity.png" });
   await page.keyboard.down("d");
-  await expect(page.getByRole("button", { name: /Pet the sleeping cat/ })).toBeHidden();
+  await expect(cat).toBeHidden();
   await page.keyboard.up("d");
   await expect(cat).toBeHidden();
 });

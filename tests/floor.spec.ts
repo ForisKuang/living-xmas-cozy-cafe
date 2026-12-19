@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { tables } from "../src/content/rooms/tavern/layout";
 import * as bar from "../src/content/interactables/bar-counter/layout";
 import { ALL_INTERACTABLES, ALL_ROOMS } from "../src/core/generated-content";
-import { buildFloor, canStand, findSeat, restorePosition, walk } from "../src/core/floor";
+import { buildFloor, canStand, findSeat, followRoute, seatRoute, restorePosition, walk } from "../src/core/floor";
 import type { Vec3 } from "../src/sdk/types";
 
 const tavern = ALL_ROOMS.find((room) => room.slug === "tavern")!;
@@ -76,4 +76,41 @@ test("the spawn connects to every seat, the barista aisle and both doors", () =>
     expect(canStand(target, floor)).toBe(true);
     expect(reachable.some(([x, , z]) => Math.hypot(target[0] - x, target[2] - z) < 0.1)).toBe(true);
   }
+});
+
+test("click routes reach every cushion from spawn without crossing furniture", () => {
+  for (const seat of floor.seats) {
+    let point = tavern.spawnPosition;
+    const route = seatRoute(point, seat, floor);
+    expect(route, seat.id).not.toBeNull();
+    for (let frame = 0; route!.length && frame < 600; frame++) {
+      point = followRoute(point, route!, 0.075, floor);
+      expect(canStand(point, floor), seat.id).toBe(true);
+    }
+    expect(route).toHaveLength(0);
+    expect(findSeat(point, { ...floor, seats: [seat] })).toBe(seat);
+  }
+});
+
+test("a long frame cannot cut across a rounded furniture corner", () => {
+  const corner = buildFloor({
+    ...tavern, obstacles: [{ x: 0, z: 0, radius: 0.55 }],
+  }, []);
+  const start: Vec3 = [-0.09, 0, 0.997];
+  const end: Vec3 = [0.09, 0, 0.997];
+  const detour: Vec3 = [0, 0, 1.1];
+  expect(canStand(start, corner)).toBe(true);
+  expect(canStand(end, corner)).toBe(true);
+  expect(canStand([0, 0, 0.997], corner)).toBe(false);
+  const route = [end, detour];
+  expect(followRoute(start, route, 0.34, corner)).toEqual(detour);
+  expect(followRoute(detour, route, 0.34, corner)).toEqual(end);
+});
+
+test("a guest touching Cinnamon's cushion can walk away toward the bar", () => {
+  const angle = Math.PI / 8;
+  const contact: Vec3 = [-2.3 + 0.99 * Math.cos(angle), 0, -0.45 + 0.99 * Math.sin(angle)];
+  expect(canStand(contact, floor)).toBe(true);
+  const stool = floor.seats.find((seat) => seat.id === "bar-counter.stool-0")!;
+  expect(seatRoute(contact, stool, floor)).not.toBeNull();
 });

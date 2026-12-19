@@ -2,8 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useWorldLabel } from "../../rooms/tavern/style";
-import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import {
   defineInteractable,
@@ -11,7 +9,6 @@ import {
   usePersistentState,
   useRoomEvent,
   useWorld,
-  type InteractableComponentProps,
   type InteractableOverlayProps,
 } from "@sdk";
 import { readStrokes, type Stroke } from "./ink";
@@ -123,8 +120,7 @@ function formatTimestamp(timestamp: number): string {
   }
 }
 
-function GuestbookMesh({ openOverlay }: InteractableComponentProps) {
-  const label = useWorldLabel();
+function GuestbookMesh() {
   const flameRef = useRef<THREE.Mesh>(null);
   const flameMatRef = useRef<THREE.MeshStandardMaterial>(null);
   const leafRef = useRef<THREE.Group>(null);
@@ -151,12 +147,6 @@ function GuestbookMesh({ openOverlay }: InteractableComponentProps) {
         <meshBasicMaterial color="#3c2218" transparent opacity={0.22} depthWrite={false} />
       </mesh>
 
-      <group
-        onClick={(e) => {
-          e.stopPropagation();
-          openOverlay();
-        }}
-      >
       {/* Stepped walnut base plinth with warm brass trim */}
       <mesh position={[0, 0.04, 0]} castShadow receiveShadow>
         <boxGeometry args={[0.74, 0.08, 0.62]} />
@@ -293,18 +283,6 @@ function GuestbookMesh({ openOverlay }: InteractableComponentProps) {
             roughness={0.3}
           />
         </mesh>
-      </group>
-
-      <Html position={[0, 0.72, 0.24]} center zIndexRange={[4, 3]}>
-        <button
-          type="button"
-          onClick={openOverlay}
-          aria-label="Tavern Guestbook"
-          {...label}
-        >
-          Guestbook
-        </button>
-      </Html>
       </group>
     </group>
   );
@@ -612,7 +590,8 @@ export default defineInteractable({
   slug: "guestbook",
   roomSlug: "tavern",
   title: "Tavern Guestbook",
-  promptLabel: "Guestbook",
+  promptLabel: "Sign guestbook",
+  cue: { anchor: [0, 1.67, 0], radii: [0.78, 0.64] },
   position: [0.35, 0, 3.05],
   obstacles: [{ x: 0, z: 0, width: 0.82, depth: 0.62, rotationY: -0.18 }],
   interactionRadius: 2.2,
