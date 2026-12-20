@@ -1,6 +1,8 @@
 import type { Settings } from "../../party/servings";
 import { servingTargets, type ServingTarget } from "./servingTargets";
 import type { InteractableDefinition, PlayerState, PortalDefinition, Seat, Vec3 } from "@/sdk/types";
+import { candleTargets, type CandleTarget } from "./candleTargets";
+import type { CandleState } from "../../party/candles";
 import { SEAT_REACH } from "./floor";
 
 export type Target = {
@@ -14,6 +16,7 @@ export type Target = {
   | { kind: "object"; item: InteractableDefinition }
   | { kind: "station"; section: "machine" | "cupboard" }
   | ServingTarget
+  | CandleTarget
 );
 
 function objectLabel(item: InteractableDefinition, player: PlayerState, guests: PlayerState[]) {
@@ -40,18 +43,30 @@ export function interactionTargets(
   canCollect: boolean,
   settings: Settings,
   tasting: boolean,
+  candles: CandleState | undefined,
+  hearth: boolean,
 ) {
   const targets: Target[] = [];
   let primary: Target | null = null;
   let closest = Infinity;
+  let nearestHint: Target | null = null;
+  let hintDistance = Infinity;
   let nearestInteractable: InteractableDefinition | null = null;
   let closestObject = Infinity;
   const [x, y, z] = player.position;
-  function add(target: Target) {
+  function add(target: Target, floorDistance?: number) {
     targets.push(target);
     if (!target.nearby) return;
     const [tx, ty, tz] = target.position;
-    const distance = Math.hypot(tx - x, target.kind === "station" || target.kind === "serving" ? 0 : ty - y, tz - z);
+    const distance = floorDistance ?? Math.hypot(tx - x, target.kind === "station" || target.kind === "serving" ? 0 : ty - y, tz - z);
+    // A hint can be the closest label without taking the E shortcut.
+    if ((target.kind === "candle" || target.kind === "lighter") && !target.action) {
+      if (distance < hintDistance) {
+        hintDistance = distance;
+        nearestHint = target;
+      }
+      return;
+    }
     if (distance < closest) {
       closest = distance;
       primary = target;
@@ -113,5 +128,18 @@ export function interactionTargets(
       for (const target of servingTargets(player, guests, settings, canCollect, tasting)) add(target);
     }
   }
-  return { targets, primary, nearestInteractable };
+  if (candles) {
+    for (const prop of candleTargets(items, hearth, candles, player.id)) {
+      // Rank a wick by its footprint, even on a high mantel.
+      const distance = Math.hypot(prop.position[0] - x, prop.position[2] - z);
+      // Once picked up the HUD handles returns. Keep the empty stand
+      // clickable, without letting its prompt cover the neighboring wick.
+      const emptyStand = prop.kind === "lighter" && !prop.available;
+      // The wick's halo is 0.15 m smaller than a serving's. Give the
+      // larger target the shortcut when their edges are equally close.
+      const rank = prop.kind === "candle" ? distance + 0.15 : distance;
+      add({ ...prop, nearby: !emptyStand && distance <= 1.85 }, rank);
+    }
+  }
+  return { targets, primary, nearestInteractable, hint: hintDistance < closest ? nearestHint : null };
 }
