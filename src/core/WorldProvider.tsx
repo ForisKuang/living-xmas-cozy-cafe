@@ -10,6 +10,8 @@ import React, {
   useState,
 } from "react";
 import PartySocket from "partysocket";
+import { fireLevel, initialHearth, LANDING_MS, stoke } from "../../party/hearth";
+import { HearthContext } from "@/content/rooms/tavern/Hearth";
 import type {
   ClientMessage,
   PlayerState,
@@ -297,8 +299,18 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
   }, [applyProfile, localPlayer, pending]);
 
   const [soundMuted, setSoundMuted] = useState(false);
+  const [hearth, setHearth] = useState(initialHearth);
+  const readFire = useCallback(() => {
+    const now = Date.now();
+    const age = now - hearth.stokedAt;
+    return {
+      level: fireLevel(hearth, now),
+      flight: Math.min(1, Math.max(0, age / LANDING_MS)),
+      sinceLanding: (age - LANDING_MS) / 1000,
+    };
+  }, [hearth]);
   const sounds = useTavernAudio({
-    roomSlug: room?.slug, fireplace, soundMuted, selfPlayer, others, tasting, consumables,
+    roomSlug: room?.slug, fireplace, hearth, soundMuted, selfPlayer, others, tasting, consumables,
   });
 
   // Time effects from receipt, independent of server clock and latency.
@@ -406,17 +418,21 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
     });
     socketRef.current = sock;
     let welcomed = false;
+    let clockOffset: number | undefined;
+    let joinSentAt = 0;
     let present = new Map<string, PlayerState>();
     let recentIds = new Set<string>();
 
     sock.addEventListener("open", () => {
       if (socketRef.current !== sock) return;
       setConnected(true);
+      joinSentAt = Date.now();
       join();
     });
 
     sock.addEventListener("close", () => {
       if (socketRef.current !== sock) return;
+      clockOffset = undefined;
       setConnected(false);
       if (!welcomed) return;
       welcomed = false;
@@ -459,12 +475,34 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
           });
           setRawChat(history);
           welcomed = true;
+          if (msg.hearth && msg.serverTime !== undefined) {
+            // Preserve the server's burn age even on a guest's skewed clock.
+            clockOffset = Date.now() - msg.serverTime;
+            setHearth({ ...msg.hearth, stokedAt: msg.hearth.stokedAt + clockOffset });
+          }
           setCandleTimes({});
           setRoomState(msg.roomState);
           break;
         }
+        case "hearth_stoked": {
+          if (!welcomed || clockOffset === undefined) break;
+          const now = Date.now();
+          const stokedAt = Math.min(now, msg.hearth.stokedAt + clockOffset);
+          setHearth({ ...msg.hearth, stokedAt });
+          sounds.current?.play("stoke", now - stokedAt);
+          break;
+        }
         case "player_joined":
         case "player_updated": {
+          // The welcome is one-way. Refine its estimate using the midpoint
+          // of our join round trip so transit time doesn't shift every log.
+          if (msg.type === "player_joined" && msg.player.id === localPlayer.current.id && clockOffset !== undefined) {
+            const midpoint = (joinSentAt + Date.now()) / 2;
+            const offset = midpoint - msg.player.joinedAt;
+            const correction = offset - clockOffset;
+            clockOffset = offset;
+            setHearth((prev) => ({ ...prev, stokedAt: prev.stokedAt + correction }));
+          }
           // The local client predicts motion and gestures. A delayed profile
           // echo must never rewind a walk, seat transition or bite.
           if (msg.player.id !== localPlayer.current.id) {
@@ -676,15 +714,30 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
     moveServing({ type: "take_order", owner: selfId, id: order.id });
   }, [canCollect, localPlayer, order, selfId, moveServing]);
 
+  const addFirewood = useCallback(() => {
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      sendSocket({ type: "stoke" });
+      return;
+    }
+    const next = stoke(hearth, Date.now());
+    if (next) {
+      setHearth(next);
+      sounds.current?.play("stoke");
+    }
+  }, [hearth, sendSocket, sounds]);
+
   const { targets, primary, hint, nearestInteractable } = useMemo(() => interactionTargets(
     selfPlayer, others, floor.seats, activeRoom.portals ?? [], rooms, roomInteractables, canCollect,
-    settings, tasting, candles, fireplace,
+    settings, tasting, candles, fireplace && activeRoom.slug === "tavern",
   ), [selfPlayer, others, floor, activeRoom, rooms, roomInteractables, canCollect, settings, tasting, candles, fireplace]);
 
   const interact = useCallback((target: Target) => {
     if (activeInteractableSlug || activePortalPrompt) return;
     seatWalk.current = null;
     switch (target.kind) {
+      case "firewood":
+        addFirewood();
+        break;
       case "candle":
       case "lighter": {
         const { action } = target;
@@ -724,7 +777,7 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
         break;
     }
   }, [
-    activeInteractableSlug, activePortalPrompt, moveServing, floor, localPlayer, setActiveInteractableSlug,
+    activeInteractableSlug, activePortalPrompt, addFirewood, moveServing, floor, localPlayer, setActiveInteractableSlug,
     sit, stand, switchRoom, candles, selfId, sendSocket, candleEffect,
   ]);
 
@@ -784,6 +837,8 @@ export function WorldProvider({ children, fireplace }: { children: React.ReactNo
   };
 
   return (
-    <WorldContext.Provider value={value}>{children}</WorldContext.Provider>
+    <WorldContext.Provider value={value}>
+      <HearthContext.Provider value={readFire}>{children}</HearthContext.Provider>
+    </WorldContext.Provider>
   );
 }

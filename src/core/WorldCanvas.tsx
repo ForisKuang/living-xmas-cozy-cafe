@@ -10,6 +10,7 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { LocalPlayerController } from "./LocalPlayerController";
 import { Candle, CandleTextures, LighterStand } from "@/content/rooms/tavern/Candles";
 import { useCafeStyle } from "@/content/rooms/tavern/style";
+import { Hearth } from "@/content/rooms/tavern/Hearth";
 import { Serving } from "@/content/interactables/bar-counter/Serving";
 import { EspressoMachine, PastryCupboard } from "@/content/interactables/bar-counter/CoffeeBar";
 import { WorldTargets } from "./WorldTargets";
@@ -51,6 +52,8 @@ function PortalMarker({ targetExists }: { targetExists: boolean }) {
 function TargetModel({ target }: { target: Target }) {
   const { candleTimes, nearestInteractable, activeInteractableSlug, activePortalPrompt, setActiveInteractableSlug } = useWorldContext();
   switch (target.kind) {
+    case "firewood":
+      return <Hearth />;
     case "candle":
       return <Candle height={target.height} burning={target.burning} changedAt={candleTimes[target.wick]} />;
     case "lighter":

@@ -4,6 +4,7 @@ import type { InteractableDefinition, PlayerState, PortalDefinition, Seat, Vec3 
 import { candleTargets, type CandleTarget } from "./candleTargets";
 import type { CandleState } from "../../party/candles";
 import { SEAT_REACH } from "./floor";
+import { alcove, origin } from "@/content/rooms/tavern/layout";
 
 export type Target = {
   id: string;
@@ -16,6 +17,7 @@ export type Target = {
   | { kind: "object"; item: InteractableDefinition }
   | { kind: "station"; section: "machine" | "cupboard" }
   | ServingTarget
+  | { kind: "firewood" }
   | CandleTarget
 );
 
@@ -74,6 +76,12 @@ export function interactionTargets(
   }
 
   const guests = Object.values(others);
+  if (hearth) {
+    add({
+      kind: "firewood", id: "firewood", label: "Add firewood", position: origin(alcove),
+      nearby: Math.hypot(x - alcove.x, z - alcove.z) <= 3.1,
+    });
+  }
   const occupied = new Set(guests.map((guest) => guest.seatId));
   for (const seat of seats) {
     const taken = occupied.has(seat.id) || seat.id === player.seatId;

@@ -1,6 +1,7 @@
 import type { CandleAction } from "./candles";
 import type { Settings, Transfer } from "./servings";
 import type { Outfit } from "../src/core/avatars/outfits";
+import type { Hearth } from "./hearth";
 
 export type Vec3 = [number, number, number];
 
@@ -49,6 +50,7 @@ export interface SpatialChatMessage {
 }
 
 export type ClientMessage =
+  | { type: "stoke" }
   | { type: "candle"; action: CandleAction }
   | (Transfer & { transferId: string })
   | { type: "confirm_serving"; transferId: string }
@@ -90,6 +92,7 @@ export type ClientMessage =
     };
 
 export type ServerMessage =
+  | { type: "hearth_stoked"; hearth: Hearth }
   | {
       type: "serving_changed";
       settings: Settings;
@@ -106,6 +109,8 @@ export type ServerMessage =
       players: Record<string, PlayerState>;
       recentChat: SpatialChatMessage[];
       roomState: Record<string, Record<string, unknown>>;
+      hearth?: Hearth;
+      serverTime?: number;
     }
   | {
       type: "player_joined";

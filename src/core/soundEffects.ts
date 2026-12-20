@@ -1,8 +1,10 @@
-export type Sound = "arrival" | "chat" | "door" | "brew" | "cupboard" | "serve" | "pickup" | "plate" | "sit" | "stand" | "sip" | "bite"
-  | "blow" | "brass" | "light";
+import { fireLevel, LANDING_MS, type Hearth } from "../../party/hearth";
 
-// Bake the embers and irregular bursts into one reusable loop. No timers or
-// per-crackle nodes, even when the browser throttles background tabs.
+export type Sound = "arrival" | "chat" | "door" | "brew" | "cupboard" | "serve" | "pickup" | "plate" | "sit" | "stand" | "sip" | "bite"
+  | "blow" | "brass" | "light" | "stoke";
+
+// Bake the embers and irregular bursts into one reusable loop, without
+// per-crackle timers or nodes.
 function fireplaceBuffer(audio: AudioContext) {
   const rate = 22050;
   const buffer = audio.createBuffer(1, rate * 18, rate);
@@ -36,7 +38,8 @@ export function createSoundEffects() {
   let context: AudioContext | undefined;
   let noise: AudioBuffer | undefined;
   let embers: AudioBuffer | undefined;
-  let fire: { gain: GainNode; stop: () => void } | undefined;
+  let hearth: Hearth | undefined;
+  let fire: { gain: GainNode; source: AudioBufferSourceNode; stop: () => void } | undefined;
   let distance: number | null = null;
   let muted = true;
   const active = new Set<() => void>();
@@ -73,6 +76,7 @@ export function createSoundEffects() {
   }
 
   function stopAll() {
+    fire?.stop();
     for (const stop of active) stop();
     fire = undefined;
     busyUntil.clear();
@@ -87,7 +91,7 @@ export function createSoundEffects() {
       stopAll();
       return;
     }
-    if (distance === null) {
+    if (distance === null || !hearth) {
       fire?.stop();
       fire = undefined;
       return;
@@ -100,10 +104,20 @@ export function createSoundEffects() {
         source.loop = true;
         const gain = context.createGain();
         gain.gain.value = 0;
-        fire = { gain, stop: startSource(source, gain, context.currentTime) };
+        const release = startSource(source, gain, context.currentTime);
+        const timer = window.setInterval(syncFire, 300);
+        fire = {
+          gain, source,
+          stop() {
+            window.clearInterval(timer);
+            release();
+          },
+        };
       }
-      const level = 0.07 / (1 + (distance / 3) ** 2);
-      fire.gain.gain.setTargetAtTime(level, context.currentTime, 0.12);
+      const level = fireLevel(hearth, Date.now());
+      const volume = (0.017 + 0.053 * level) / (1 + (distance / 3) ** 2);
+      fire.source.playbackRate.setTargetAtTime(0.72 + 0.28 * level, context.currentTime, 0.25);
+      fire.gain.gain.setTargetAtTime(volume, context.currentTime, 0.12);
     } catch {
       // Audio can become unavailable during an interruption.
       fire?.stop();
@@ -111,9 +125,10 @@ export function createSoundEffects() {
     }
   }
 
-  function setScene(soundMuted: boolean, hearthDistance: number | null) {
+  function setScene(soundMuted: boolean, hearthDistance: number | null, snapshot: Hearth) {
     muted = soundMuted;
     distance = hearthDistance;
+    hearth = snapshot;
     syncFire();
   }
 
@@ -137,7 +152,7 @@ export function createSoundEffects() {
   for (const event of gestures) window.addEventListener(event, unlock, true);
   document.addEventListener("visibilitychange", syncFire);
 
-  function play(kind: Sound) {
+  function play(kind: Sound, elapsedMs = 0) {
     if (!audible() || !context) return;
     const audio = context;
     const start = audio.currentTime;
@@ -182,6 +197,28 @@ export function createSoundEffects() {
 
     try {
       switch (kind) {
+        case "stoke": {
+          if (distance === null) return;
+          const near = 1 / (1 + (distance / 5) ** 2);
+          const land = (LANDING_MS - elapsedMs) / 1000;
+          // A delayed update can join the flare in progress. Skip past
+          // impacts and pops, and play only the remaining wash of air.
+          if (land > 0) rustle(680, 0, land, 0.036 * near, Math.min(0.17, land / 2));
+          if (land >= 0) {
+            note(156, land, 0.26, 0.044 * near, 74);
+            rustle(360, land, 0.19, 0.11 * near);
+          }
+          if (land + 0.085 >= 0) note(244, land + 0.085, 0.16, 0.019 * near, 145);
+          const whoosh = land + 0.07;
+          const remaining = 1.65 + Math.min(0, whoosh);
+          if (remaining > 0) {
+            rustle(525, Math.max(0, whoosh), remaining, 0.084 * near * remaining / 1.65, remaining * 0.2);
+          }
+          for (const delay of [0.15, 0.22, 0.47, 0.84, 1.13]) {
+            if (land + delay >= 0) rustle(1450 + 1400 * Math.random(), land + delay, 0.086, 0.029 * near, 0.003);
+          }
+          break;
+        }
         case "arrival":
           note(659, 0, 0.56, 0.017);
           note(988, 0.1, 0.72, 0.012);
