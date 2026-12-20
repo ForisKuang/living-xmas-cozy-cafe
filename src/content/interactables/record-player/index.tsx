@@ -11,18 +11,16 @@ import {
   MenuTabs,
   useWorld,
   type InteractableOverlayProps,
-} from "@sdk";
-import "./player.css";
-import { TRACKS as MUSIC_BOX_TRACKS } from "./audio";
-import { useVinyl, YouTubeControls } from "./player";
-import {
+  MUSIC_BOX_TRACKS,
   MAX_QUEUE_LENGTH,
   MAX_TITLE_LENGTH,
   fitsQueuePayloadBudget,
   parseYouTubeVideoId,
   pickPaletteForIndex,
   type QueueTrack,
-} from "./playlist";
+} from "@sdk";
+import { useVinyl, YouTubeControls } from "@sdk/vinyl/player";
+import "./player.css";
 
 const CUBBY_SLEEVE_COLORS = [
   "#7e2b27",

@@ -40,6 +40,11 @@ const MAX_WICK_ACTIONS_PER_SECOND = 4;
 const LIGHTER_IDLE_MS = 120_000;
 const EMOTE_JITTER_MS = 200;
 const MAX_EVENT_BYTES = 4096;
+const MAX_ROOM_FRAME_BYTES = 16 * 1024;
+
+function withinFrameLimit(raw: WSMessage, limit: number): raw is string {
+  return typeof raw === "string" && raw.length <= limit && new TextEncoder().encode(raw).length <= limit;
+}
 const MAX_STATE_BYTES = 8192;
 const MAX_KEYS_PER_NAMESPACE = 32;
 const MAX_NAMESPACES = 64;
@@ -96,7 +101,10 @@ function sanitizeOrder(order: Order | null): Order | null {
   ) return null;
   const item = sanitizeOptionalString(order.item, 40);
   if (!item) return null;
-  return { id: order.id, source: order.source, item, phase: order.phase, direct: order.direct === true };
+  const direct = order.direct === true;
+  const stationId = direct && typeof order.stationId === "string" && KEY_RE.test(order.stationId)
+    ? order.stationId : undefined;
+  return { id: order.id, source: order.source, item, phase: order.phase, direct, stationId };
 }
 
 function sanitizeChatEntry(entry: unknown): SpatialChatMessage | null {
@@ -271,7 +279,7 @@ export class WorldServer extends Server<Env> {
   }
 
   onMessage(socket: WorldConnection, raw: WSMessage) {
-    if (typeof raw !== "string" || raw.length > 4096) return;
+    if (!withinFrameLimit(raw, 4096)) return;
     let request: WorldRequest;
     try {
       request = JSON.parse(raw);
@@ -555,7 +563,7 @@ export class CozyRoomServer extends Server<Env> {
   }
 
   async onMessage(sender: RoomConnection, raw: WSMessage) {
-    if (typeof raw !== "string") {
+    if (!withinFrameLimit(raw, MAX_ROOM_FRAME_BYTES)) {
       this.send(sender, {
         type: "error",
         code: "INVALID_JSON",
@@ -966,6 +974,11 @@ export class CozyRoomServer extends Server<Env> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    const room = /^\/parties\/cozy-room-server\/([^/]+)\/?$/.exec(path);
+    if (path !== "/parties/world-server/lobby" && (!room || !NAMESPACE_RE.test(room[1]))) {
+      return new Response("Unknown room", { status: 404 });
+    }
     return (
       (await routePartykitRequest(request, env)) ||
       new Response("Not found", { status: 404 })

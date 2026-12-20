@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { scheduledStyle } from "../src/content/rooms/tavern/style";
+import { scheduledStyle } from "../src/sdk/style";
 import { RELOAD_SNAPSHOT_KEY } from "../src/core/reloadSnapshot";
 import { observeWorld } from "./world";
 

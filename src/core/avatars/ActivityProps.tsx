@@ -1,8 +1,9 @@
 import { useContext, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Scenery, falloff, paint, usePainting, type Model } from "@/content/rooms/tavern/model";
-import { OverheadPower } from "@/content/rooms/tavern/style";
+import { Scenery, falloff, type Model } from "@/sdk/model";
+import { paint, usePainting } from "@/sdk/painting";
+import { OverheadPower } from "@/sdk/style";
 import type { ActivityPose } from "./activityPose";
 
 const brass = "#ecb458";

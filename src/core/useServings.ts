@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { CoasterSlide } from "./coasterSlide";
+import type { RoomDefinition } from "@/sdk/types";
 import type { ClientMessage, PlayerState, ProfilePatch, ServerMessage } from "../../party/protocol";
 import { handoffSlot, initialSettings, transfer, type Settings, type Transfer } from "../../party/servings";
 
@@ -10,6 +11,7 @@ export function useServings(
   patchLocal: (patch: Partial<PlayerState>) => void,
   updateProfile: (patch: ProfilePatch) => void,
   send: (msg: ClientMessage) => void,
+  servingSpots: RoomDefinition["servingSpots"],
 ) {
   const [settings, setSettings] = useState(initialSettings);
   const [slides, setSlides] = useState<Record<string, CoasterSlide>>({});
@@ -22,11 +24,13 @@ export function useServings(
   const applySlide = useCallback(({ from, to, settings }: { from: string; to: string; settings: Settings }) => {
     setSettings(settings);
     const dish = settings[to];
-    if (dish) {
-      const slide = new CoasterSlide(from, to, dish.id);
-      setSlides((previous) => ({ ...previous, [from]: slide }));
-    }
-  }, []);
+    const origin = servingSpots?.[from];
+    const destination = servingSpots?.[to];
+    if (!dish || !origin || !destination) return;
+    const slide = new CoasterSlide(from, to, dish.id, origin, destination);
+    setSlides((previous) => ({ ...previous, [from]: slide }));
+    return slide;
+  }, [servingSpots]);
   const shared = useRef(false);
   const pending = useRef<string | null>(null);
 

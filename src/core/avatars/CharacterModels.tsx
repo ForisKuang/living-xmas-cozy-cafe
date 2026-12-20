@@ -4,13 +4,13 @@ import { memo, useContext, useEffect, useMemo, useRef, useState, type RefObject 
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Consumable, PlayerState } from "@/sdk/types";
-import { BrassLighter } from "@/content/rooms/tavern/Candles";
+import type { ReactNode } from "react";
 import { ModuleErrorBoundary } from "../ModuleErrorBoundary";
 import { TASTE_MS } from "../useLocalPlayer";
 import { resolveAvatar } from "./catalog";
 import { Headphones, Laptop } from "./StudyKit";
 import type { EmoteMotion } from "./emotes";
-import { OverheadPower } from "@/content/rooms/tavern/style";
+import { OverheadPower } from "@/sdk/style";
 import type { ActivityPose } from "./activityPose";
 import { ActivityProps } from "./ActivityProps";
 import { createCharacter } from "./cast";
@@ -123,9 +123,9 @@ function HeldItem({ item, count }: { item?: Consumable; count: number }) {
 
 const up = new THREE.Vector3(0, 1, 0);
 
-function Arm({ side, activity, model, lift, carrying, motion, lighterSpark }: {
+function Arm({ side, activity, model, lift, carrying, motion, lighter }: {
   activity?: ActivityPose;
-  lighterSpark?: number;
+  lighter?: ReactNode;
   side: number;
   model: ReturnType<typeof createCharacter>;
   lift: RefObject<number>;
@@ -150,7 +150,7 @@ function Arm({ side, activity, model, lift, carrying, motion, lighterSpark }: {
     );
     if (activity) reach.copy(side < 0 ? activity.left : activity.right);
     const pose = motion.emote.pose;
-    if (lighterSpark !== undefined) reach.set(-0.56, 0.84, 0.44);
+    if (lighter !== undefined) reach.set(-0.56, 0.84, 0.44);
     if (side < 0) {
       reach.x -= pose.leftOut * (1 - t);
       reach.y += pose.leftUp * (1 - t);
@@ -160,7 +160,7 @@ function Arm({ side, activity, model, lift, carrying, motion, lighterSpark }: {
       reach.y += pose.rightUp;
       reach.z += pose.rightForward;
     }
-    if (motion.typing && lighterSpark === undefined) {
+    if (motion.typing && lighter === undefined) {
       const stroke = side * Math.sin(clock.elapsedTime * 10);
       reach.x = THREE.MathUtils.lerp(reach.x, side * 0.237, motion.typing);
       reach.y = THREE.MathUtils.lerp(reach.y, 0.756 + stroke * 0.035, motion.typing);
@@ -184,9 +184,9 @@ function Arm({ side, activity, model, lift, carrying, motion, lighterSpark }: {
             <Plush geometry={model.paw} />
           </group>
         )}
-        {lighterSpark !== undefined && (
+        {lighter !== undefined && (
           <group rotation={[0, 0, 0.47]}>
-            <BrassLighter spark={lighterSpark} />
+            {lighter}
           </group>
         )}
       </group>
@@ -198,14 +198,14 @@ type CharacterProps = Pick<PlayerState, "avatarId" | "color" | "hatColor" | "out
   motion: Motion;
   item?: Consumable;
   preview?: boolean;
+  lighter?: ReactNode;
   activity?: ActivityPose;
   studying?: boolean;
-  lighterSpark?: number;
 };
 
 // Character selection can change the model without restarting an in-progress sip.
 export const CharacterModel = memo(function CharacterModel({
-  motion, activity, studying, avatarId, color, hatColor, outfit, heldItem, portionsLeft, item, preview, lighterSpark,
+  motion, activity, studying, avatarId, color, hatColor, outfit, heldItem, portionsLeft, item, preview, lighter,
 }: CharacterProps) {
   const power = useContext(OverheadPower);
   const [kitVisible, setKitVisible] = useState(false);
@@ -326,7 +326,7 @@ export const CharacterModel = memo(function CharacterModel({
       {!activity && (studying || kitVisible) && <Laptop motion={motion} />}
       <group ref={body} name="torso">
         <Plush geometry={model.body} meshRef={bodyMesh} />
-        <Arm activity={activity} side={-1} lighterSpark={lighterSpark} model={model} carrying={!!heldItem} lift={lift} motion={motion} />
+        <Arm activity={activity} side={-1} lighter={lighter} model={model} carrying={!!heldItem} lift={lift} motion={motion} />
         <Arm activity={activity} side={1} model={model} carrying={!!heldItem} lift={lift} motion={motion} />
         <group ref={head} name="head" position={[0, 1.389, 0]}>
           <group ref={expression} rotation={[-0.285, 0, 0]}>

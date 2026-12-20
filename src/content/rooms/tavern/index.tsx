@@ -3,7 +3,10 @@
 import { defineRoom, WallLightSwitch } from "@sdk";
 import { Interior } from "./Interior";
 import { Lounge } from "./Lounge";
-import { obstacles, seats } from "./layout";
+import { BrassLighter, Candle, CandleTextures, LighterStand } from "./Candles";
+import { Hearth } from "./Hearth";
+import { TavernLighting } from "./Lighting";
+import { alcove, lighterStand, mantelCandles, obstacles, origin, seats, servingSpots, tableCandles } from "./layout";
 import { Hatch } from "../basement/Stairwell";
 
 function TavernRoom() {
@@ -23,6 +26,13 @@ export default defineRoom({
     "A warm winter hangout—order cocoa at the bar, chat nearby, or open a PR to build a new room.",
   spawnPosition: [0, 0, 0.65],
   bounds: { minX: -15.2, maxX: 6.8, minZ: -5.8, maxZ: 12.6 },
+  Lighting: TavernLighting,
+  hearth: { position: origin(alcove), Component: Hearth, candles: mantelCandles },
+  candleKit: {
+    placements: tableCandles, stand: lighterStand, Textures: CandleTextures,
+    Candle, LighterStand, Lighter: BrassLighter,
+  },
+  servingSpots,
   obstacles,
   seats,
   interactableObstacles: {

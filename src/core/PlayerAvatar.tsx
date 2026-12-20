@@ -37,15 +37,17 @@ export function PlayerAvatar({ player, isSelf, bubble, seat, item, lighterSpark 
   const [motion] = useState<Motion>(() => ({
     phase: 0, typing: 0, walk: 0, bank: 0, sit: seat ? 1 : 0, headYaw: 0, headPitch: 0, emote: new EmoteMotion(),
   }));
-  const { subscribeNamespaceEvent, slides, directory, selfPlayer, roomSlug, activeInteractableSlug, activePortalPrompt } = useWorldContext();
+  const { subscribeNamespaceEvent, activeRoom, slides, directory, selfPlayer, roomSlug, activeInteractableSlug, activePortalPrompt } = useWorldContext();
+  const Lighter = activeRoom.candleKit?.Lighter;
   const guest = directory.guests.find((g) => g.roomSlug === roomSlug && g.playerId === player.id);
   const near = Math.hypot(selfPlayer.position[0] - player.position[0], selfPlayer.position[2] - player.position[2]) <= 3.3;
   const canTap = !isSelf && player.away && guest?.away && near && !activeInteractableSlug && !activePortalPrompt;
   const tappedAt = guest?.tappedAt ?? -Infinity;
   const activity = player.heldItem || lighterSpark !== undefined ? null : player.activity;
   const slide = seat ? slides[seat.id] : undefined;
+  const spot = seat && activeRoom.servingSpots?.[seat.id];
   const activityPose = useMemo(() => activity && seat
-    ? new ActivityPose(activity, seat, seat.height - SEAT_OFFSET, slide) : undefined, [activity, seat, slide]);
+    ? new ActivityPose(activity, seat, seat.height - SEAT_OFFSET, spot, slide) : undefined, [activity, seat, spot, slide]);
   useEffect(() => subscribeNamespaceEvent(EMOTE_NAMESPACE, EMOTE_EVENT, (payload, { senderId, position }) => {
     if (senderId !== player.id || !isEmote(payload)) return;
     motion.emoteOrigin = position;
@@ -141,7 +143,7 @@ export function PlayerAvatar({ player, isSelf, bubble, seat, item, lighterSpark 
             motion={motion}
             activity={activityPose}
             studying={player.away && !!seat && !activityPose}
-            lighterSpark={lighterSpark}
+            lighter={Lighter && lighterSpark !== undefined ? <Lighter spark={lighterSpark} /> : undefined}
             avatarId={player.avatarId}
             color={player.color}
             hatColor={player.hatColor}

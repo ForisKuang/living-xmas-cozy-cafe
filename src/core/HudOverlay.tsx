@@ -8,8 +8,8 @@ import { ChatField, ChatText } from "./Mentions";
 import { Participants } from "./Participants";
 import { hudPill, hudPillAction } from "./hudStyles";
 import { ModuleErrorBoundary } from "./ModuleErrorBoundary";
-import { cafeStyles, useCafeStyle } from "@/content/rooms/tavern/style";
-import { useVinyl } from "@/content/interactables/record-player/player";
+import { cafeStyles, useCafeStyle } from "@/sdk/style";
+import { useVinyl } from "@/sdk/vinyl/player";
 import { useLiveVersion } from "./useLiveVersion";
 import { EmoteBar } from "./EmoteBar";
 import { PlayerActions, WalkStick } from "./PlayerActions";
@@ -250,6 +250,7 @@ export function HudOverlay(props: StyleControl) {
     spatialChat,
     hearingRadius,
     overlaySection,
+    overlayStationId,
     panelOnLeft,
     activeInteractableSlug,
     setActiveInteractableSlug,
@@ -367,11 +368,12 @@ export function HudOverlay(props: StyleControl) {
       {/* Center Interaction Modal (Interactable Overlay or Portal PR Prompt) */}
       <div className="row-start-3 my-2 flex min-h-0 items-center justify-center">
         {ActiveOverlay && activeInteractable && (
-          <div className={`pointer-events-auto max-h-[min(100%,45dvh)] w-full self-end overflow-y-auto overscroll-contain rounded-3xl shadow-2xl has-[>.menu-sheet]:flex has-[>.menu-sheet]:rounded-[7px] [&>.menu-sheet]:w-full max-sm:has-[>.menu-sheet]:max-h-[min(100%,68dvh)] sm:max-h-full sm:max-w-[min(50vw,24rem)] sm:self-center ${panelOnLeft ? "sm:mr-auto" : "sm:ml-auto"}`}>
+          <div data-overlay={activeInteractable.slug} data-section={overlaySection} className={`pointer-events-auto max-h-[min(100%,45dvh)] w-full self-end overflow-y-auto overscroll-contain rounded-3xl shadow-2xl has-[>.menu-sheet]:flex has-[>.menu-sheet]:rounded-[7px] [&>.menu-sheet]:w-full max-sm:has-[>.menu-sheet]:max-h-[min(100%,68dvh)] sm:max-h-full sm:max-w-[min(50vw,24rem)] sm:self-center ${panelOnLeft ? "sm:mr-auto" : "sm:ml-auto"}`}>
             <ModuleErrorBoundary moduleSlug={activeInteractable.slug} mode="ui">
               <ActiveOverlay
                 slug={activeInteractable.slug}
                 section={overlaySection}
+                stationId={overlayStationId}
                 setWorking={activeInteractable.workstation ? (working) => setWorking(activeInteractable, working) : undefined}
                 onClose={() => setActiveInteractableSlug(null)}
               />

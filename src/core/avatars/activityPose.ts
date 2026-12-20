@@ -1,5 +1,4 @@
 import { MathUtils, Vector3 } from "three";
-import { servingSpots } from "@/content/rooms/tavern/layout";
 import type { Seat, Vec3 } from "@/sdk/types";
 import type { Activity } from "../../../party/protocol";
 import type { CoasterSlide } from "../coasterSlide";
@@ -33,8 +32,7 @@ export class ActivityPose {
   pitch = 0;
   glow = 0;
 
-  constructor(readonly activity: Activity, seat: Seat, floorY: number, readonly slide?: CoasterSlide) {
-    const spot = servingSpots[seat.id];
+  constructor(readonly activity: Activity, seat: Seat, floorY: number, spot?: Vec3, readonly slide?: CoasterSlide) {
     if (activity === "phone" || activity === "book") {
       this.center = activity === "book" ? new Vector3(0, 1.07, 0.83) : new Vector3(0, 1, 0.784);
     } else {

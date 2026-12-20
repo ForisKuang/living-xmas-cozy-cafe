@@ -3,14 +3,30 @@ import { initialCandles } from "../party/candles";
 import { initialSettings, transfer } from "../party/servings";
 import { communal, servingSpots, tables } from "../src/content/rooms/tavern/layout";
 import * as bar from "../src/content/interactables/bar-counter/layout";
-import { ALL_INTERACTABLES, ALL_ROOMS } from "../src/core/generated-content";
-import { interactionTargets, portalAccess } from "../src/core/interactions";
+import { ALL_INTERACTABLES, ALL_ROOMS } from "../src/generated-content";
+import { interactionTargets, orderCameraTarget, portalAccess } from "../src/core/interactions";
+import { servingTargets } from "../src/core/servingTargets";
 import { buildFloor, canStand, doorwayApproach, doorwayArrival, findSeat, followRoute, seatRoute, stationRoute, restorePosition, walk } from "../src/core/floor";
-import type { PlayerState, Vec3 } from "../src/sdk/types";
+import type { InteractableDefinition, PlayerState, Vec3 } from "../src/sdk/types";
 
 const tavern = ALL_ROOMS.find((room) => room.slug === "tavern")!;
 const items = ALL_INTERACTABLES.filter((item) => item.roomSlug === tavern.slug);
 const floor = buildFloor(tavern, items);
+
+test("each shared wick belongs to one placement in its room", () => {
+  for (const room of ALL_ROOMS) {
+    const placements = [
+      ...room.candleKit?.placements ?? [],
+      ...room.hearth?.candles ?? [],
+      ...ALL_INTERACTABLES.filter(item => item.roomSlug === room.slug).flatMap(item => item.candles ?? []),
+    ];
+    const seen = new Set<string>();
+    for (const { wick } of placements) {
+      expect(seen.has(wick), `Duplicate candle ${room.slug}/${wick}`).toBe(false);
+      seen.add(wick);
+    }
+  }
+});
 
 test("arcade colliders leave the return mat and all six seat approaches reachable", () => {
   const arcade = ALL_ROOMS.find((room) => room.slug === "arcade")!;
@@ -195,6 +211,88 @@ test("a guest touching Cinnamon's cushion can walk away toward the bar", () => {
   expect(canStand(contact, floor)).toBe(true);
   const stool = floor.seats.find((seat) => seat.id === "bar-counter.stool-0")!;
   expect(seatRoute(contact, stool, floor)).not.toBeNull();
+});
+
+test("two Arcade kiosks can reuse local station IDs and open their own sections", () => {
+  const arcade = ALL_ROOMS.find(room => room.slug === "arcade")!;
+  const kiosks = ["north", "south"].map((slug, index) => ({
+    slug, title: slug, roomSlug: arcade.slug, position: [index * 3 - 4, 0.5, -1] as Vec3,
+    Component: () => null,
+    stations: ["tickets", "prizes"].map((section, x) => ({
+      id: section, section, label: "Get " + section, Component: () => null,
+      position: [x, 1, 0] as Vec3, approach: [x, 0, 1] as Vec3, interactionRadius: 1.1,
+    })),
+  }));
+  const player: PlayerState = {
+    id: "pip", name: "Pip", role: null, position: [0, 0, 0], rotationY: 0,
+    color: "#333333", hatColor: "#333333", heldItem: null, joinedAt: 0,
+  };
+  const { targets, primary } = interactionTargets(
+    player, {}, buildFloor(arcade, kiosks), [], kiosks, false, {}, false, undefined, false,
+  );
+  const stations = targets.filter(target => target.kind === "station");
+  expect(stations.map(target => target.id)).toEqual(["north.tickets", "north.prizes", "south.tickets", "south.prizes"]);
+  expect(stations.filter(target => target.nearby)).toHaveLength(1);
+  expect(primary).toMatchObject({
+    kind: "station", item: { slug: "south" }, station: { section: "prizes" },
+    position: [0, 1.5, -1], spot: [0, 0, 0], label: "Get prizes",
+  });
+});
+
+test("only the selected kettle frames a direct order when two nearby stations serve tea", () => {
+  const counter: InteractableDefinition = {
+    slug: "kettles", roomSlug: tavern.slug, title: "Tea", position: [1, 0, 2],
+    Component: () => null,
+    consumables: [{ name: "Chai", kind: "drink", portions: 2, Component: () => null }],
+    stations: ["left", "right"].map((id, x) => ({
+      id, label: "Brew tea", section: "tea", Component: () => null,
+      position: [x, 1, 0], approach: [x, 0, 1],
+      preparation: { kind: "drink", label: "Brewing", viewAngle: x },
+    })),
+  };
+  const player: PlayerState = {
+    id: "pip", name: "Pip", role: null, position: [2, 0, 3], rotationY: 0,
+    color: "#333333", hatColor: "#333333", heldItem: null, joinedAt: 0,
+    order: { id: "ticket", item: "Chai", source: counter.slug, phase: "preparing", direct: true, stationId: "right" },
+  };
+  const bell: InteractableDefinition = {
+    slug: "bell", roomSlug: tavern.slug, title: "Bell", position: [2, 0, 3.5], Component: () => null,
+  };
+  const { targets, nearestInteractable } = interactionTargets(
+    player, {}, floor, [], [counter, bell], false, {}, false, undefined, false,
+  );
+  expect(nearestInteractable).toBe(bell);
+  expect(orderCameraTarget(counter.slug, targets, nearestInteractable)?.station).toMatchObject({
+    id: "kettles.right", viewAngle: 1,
+  });
+  expect(targets.filter(target => target.kind === "station")).toMatchObject([
+    { id: "kettles.left", nearby: true, label: "Brew tea", viewAngle: undefined },
+    { id: "kettles.right", nearby: true, label: "Brewing · Chai", viewAngle: 1 },
+  ]);
+});
+
+test("a second counter stages personal tickets independently of the shared saucers", () => {
+  const counter: InteractableDefinition = {
+    slug: "tea-stand", roomSlug: tavern.slug, title: "Tea", position: [1, 0, 2],
+    Component: () => null,
+    consumables: [{ name: "Chai", kind: "drink", portions: 2, Component: () => null }],
+    serving: { tray: [[0, 1, 1]], worktop: [], Component: () => null },
+  };
+  const player: PlayerState = {
+    id: "pip", name: "Pip", role: null, position: [1, 0, 3], rotationY: 0,
+    color: "#333333", hatColor: "#333333", heldItem: null, joinedAt: 0,
+    order: { id: "ticket", item: "Chai", source: counter.slug, phase: "ready" },
+  };
+  const settings = { tray: { id: "cup", item: "Hot Cocoa" } };
+  const own = servingTargets(counter, tavern, player, [], settings, true, false);
+  expect(own).toMatchObject([{
+    id: "pickup:tea-stand", position: [1, 1, 3],
+    action: { type: "take_order", owner: "pip", id: "ticket" },
+  }]);
+  const visitor = { ...player, id: "jun", order: null };
+  const other = servingTargets(counter, tavern, visitor, [player], settings, false, false);
+  expect(other).toHaveLength(1);
+  expect(other[0].action).toBeUndefined();
 });
 
 test("every shared setting accepts a serving from a reachable spot and rejects distant guests", () => {

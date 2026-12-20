@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Order, PlayerState, Vec3 } from "../../party/protocol";
 import type { Hearth } from "../../party/hearth";
-import { alcove } from "@/content/rooms/tavern/layout";
-import { position as counter } from "@/content/interactables/bar-counter/layout";
 import type { Consumable, Seat } from "@/sdk/types";
+import { sharedCounter } from "../../party/servings";
 import { createSoundEffects } from "./soundEffects";
 
 export function guestDistance([x, , z]: Vec3, [gx, , gz]: Vec3) {
@@ -12,8 +11,9 @@ export function guestDistance([x, , z]: Vec3, [gx, , gz]: Vec3) {
 
 interface AudioScene {
   roomSlug?: string;
+  fireplace?: Vec3;
   seats: Seat[];
-  fireplace: boolean;
+  counter?: Vec3;
   hearth: Hearth;
   soundMuted: boolean;
   selfPlayer: PlayerState;
@@ -23,7 +23,7 @@ interface AudioScene {
 }
 
 export function useTavernAudio({
-  roomSlug, seats, fireplace, hearth, soundMuted, selfPlayer, others, tasting, consumables,
+  roomSlug, seats, fireplace, counter, hearth, soundMuted, selfPlayer, others, tasting, consumables,
 }: AudioScene) {
   const sounds = useRef<ReturnType<typeof createSoundEffects> | null>(null);
   useLayoutEffect(() => {
@@ -36,7 +36,7 @@ export function useTavernAudio({
   }, []);
 
   const [x, , z] = selfPlayer.position;
-  const distance = roomSlug === "tavern" && fireplace ? Math.hypot(x - alcove.x, z - alcove.z) : null;
+  const distance = fireplace ? Math.hypot(x - fireplace[0], z - fireplace[2]) : null;
   const previousRoom = useRef(roomSlug);
   useLayoutEffect(() => {
     const changed = previousRoom.current && previousRoom.current !== roomSlug;
@@ -97,7 +97,7 @@ export function useTavernAudio({
     if (!!last.seatId !== !!seatId) sounds.current?.play(seatId ? "sit" : "stand");
 
     function barSound(before?: Order | null, after?: Order | null) {
-      if (after?.source !== "bar-counter") return;
+      if (!after || !consumables.has(after.item)) return;
       if (before?.id === after.id && before.phase === after.phase) return;
       const recipe = consumables.get(after.item);
       if (after.phase === "preparing" && recipe) {
@@ -119,7 +119,7 @@ export function useTavernAudio({
         sounds.current?.playGuest(recipe.kind === "drink" ? "sip" : "bite", meters);
       }
       const ticket = guest.order;
-      if (roomSlug !== "tavern" || ticket?.source !== "bar-counter") continue;
+      if (!counter || ticket?.source !== sharedCounter) continue;
       const sameTicket = before.order?.id === ticket.id;
       if (sameTicket && before.order?.phase === ticket.phase) continue;
       // Queued orders belong to the customer even while the barista pours.
@@ -132,7 +132,7 @@ export function useTavernAudio({
         if (ticket.phase === "preparing" && kind) sounds.current?.playGuest("cupboard", sourceDistance);
       }
     }
-  }, [roomSlug, order, role, seatId, heldItem, item, others, consumables]);
+  }, [roomSlug, order, role, seatId, heldItem, item, others, consumables, counter]);
 
   return sounds;
 }

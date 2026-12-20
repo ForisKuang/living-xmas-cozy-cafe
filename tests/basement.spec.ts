@@ -4,7 +4,7 @@ import { unstable_dev } from "wrangler";
 import type { DirectionalLight } from "three";
 import { parseIssue, parsePull } from "../src/app/api/github/feed/parse";
 import { GET } from "../src/app/api/github/feed/route";
-import { ALL_INTERACTABLES, ALL_ROOMS } from "../src/core/generated-content";
+import { ALL_INTERACTABLES, ALL_ROOMS } from "../src/generated-content";
 import { buildFloor, canStand, doorwayArrival, seatRoute, walk } from "../src/core/floor";
 import { RELOAD_SNAPSHOT_KEY } from "../src/core/reloadSnapshot";
 import { repoUrl, type WorldFeed } from "../src/sdk/worldFeed";

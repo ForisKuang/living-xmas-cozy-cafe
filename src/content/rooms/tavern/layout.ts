@@ -1,4 +1,4 @@
-import type { Footprint, Seat, Vec3 } from "@sdk";
+import type { CandlePlacement, Footprint, Seat, Vec3 } from "@sdk";
 import surfaces from "./surfaces.json";
 import { gapSpots } from "./workspaces";
 import { BistroChair, FloorCushion, WindowStool } from "./Seating";
@@ -147,3 +147,33 @@ export const obstacles: Footprint[] = [
   ...pillars.map((x) => ({ x, z: -6.78, width: 0.24, depth: 0.26 })),
   // The side wall posts and paneling sit outside the room bounds.
 ];
+
+type Surface = { x: number; z: number; rotationY: number };
+
+function on(surface: Surface, right: number, y: number, front: number): Vec3 {
+  const { x, z } = offset(surface, right, front);
+  return [x, y, z];
+}
+
+export const lighterStand = on(tables.find(table => table.id === "east")!, 0.54, 1.05, 0.54);
+export const tableCandles: CandlePlacement[] = tables.map(table => ({
+  wick: table.id === "east" ? "east" : "west",
+  position: on(table, 0.08, 1.05, -0.18),
+  height: 0.48,
+}));
+// Reach over the communal table's chairs from either aisle.
+for (const [wick, dx] of [["oak-left", -1.56], ["oak-center", 0], ["oak-right", 1.56]] as const) {
+  tableCandles.push({ wick, position: [communal.x + dx, 1.05, communal.z], height: dx === 0 ? 0.46 : 0.32, reach: 2.95 });
+}
+tableCandles.push({
+  wick: "coffee", position: on({ ...coffeeTable, rotationY: coffeeTable.rotationY + 0.26 }, 0.35, 0.73, -0.123), height: 0.34,
+});
+
+export const mantelCandles: CandlePlacement[] = [];
+for (const side of [-1, 1]) {
+  const y = 0.22 + 2.49 * 0.85;
+  mantelCandles.push(
+    { wick: side < 0 ? "mantel-left" : "mantel-right", position: on(alcove, side * 0.96, y, 0.14), height: 0.4 },
+    { wick: side < 0 ? "mantel-left-short" : "mantel-right-short", position: on(alcove, side * 0.59, y, 0.25), height: 0.26 },
+  );
+}

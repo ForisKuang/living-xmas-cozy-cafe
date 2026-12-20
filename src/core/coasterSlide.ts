@@ -1,18 +1,18 @@
 import { MathUtils } from "three";
-import { servingSpots } from "@/content/rooms/tavern/layout";
+import type { Vec3 } from "@/sdk/types";
 
 // Both the paw and the dish sample the same clock, starting on the first
 // rendered frame. A welcome only carries the final placement.
 export class CoasterSlide {
   private previous?: number;
   private age = 0;
-  readonly origin;
-  readonly destination;
-
-  constructor(readonly from: string, readonly to: string, readonly dishId: string) {
-    this.origin = servingSpots[from];
-    this.destination = servingSpots[to];
-  }
+  constructor(
+    readonly from: string,
+    readonly to: string,
+    readonly dishId: string,
+    readonly origin: Vec3,
+    readonly destination: Vec3,
+  ) {}
 
   finish() {
     this.age = Infinity;

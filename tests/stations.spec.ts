@@ -1,15 +1,16 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
-import type { ClientMessage, PlayerState, Vec3 } from "../party/protocol";
+import type { ClientMessage, Order, PlayerState, Vec3 } from "../party/protocol";
 import { beginHandoff, initialSettings, leaveOrder, transfer, traySlots } from "../party/servings";
 import { RELOAD_SNAPSHOT_KEY } from "../src/core/reloadSnapshot";
 import { haloOpacity, observeWorld, project } from "./world";
 
 type Move = Extract<ClientMessage, { type: "move" }>;
 
-function recordMoves(moves: Move[]) {
+function recordMoves(moves: Move[], orders?: Order[]) {
   return (socket: WebSocketRoute) => socket.onMessage((raw) => {
     const message = JSON.parse(String(raw)) as ClientMessage;
     if (message.type === "move") moves.push(message);
+    if (message.type === "update_profile" && message.order) orders?.push(message.order);
   });
 }
 
@@ -39,7 +40,8 @@ for (const { station, point, x, z, yaw, item, action } of [
   test("walk from spawn and face the " + station + " before ordering", async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 540 });
     const moves: Move[] = [];
-    const canvas = await visit(page, [0, 0, 0.65], recordMoves(moves));
+    const orders: Order[] = [];
+    const canvas = await visit(page, [0, 0, 0.65], recordMoves(moves, orders));
     const menu = page.getByRole("dialog", { name: station });
     await canvas.click({ position: await project(page, point) });
     await page.waitForFunction(() => window.cafeScene.getObjectByName("local-player")!.position.z < 0);
@@ -57,6 +59,9 @@ for (const { station, point, x, z, yaw, item, action } of [
         Math.cos(guest.rotation.y - yaw) < -0.99;
     }, { x, z, yaw });
     await menu.getByRole("button", { name: item }).click();
+    await expect.poll(() => orders[0]).toMatchObject({
+      item, direct: true, source: "bar-counter", stationId: station.toLowerCase().replace(" ", "-"),
+    });
     await expect(page.getByRole("button", { name: new RegExp("^" + action + " " + item) })).toBeVisible({ timeout: 10_000 });
     expect(moves.at(-1)).toEqual(final);
   });
@@ -100,7 +105,7 @@ test("the machine starts empty, brews on E and hands over a hot drink", async ({
   const canvas = await visit(page, [0.65, 0, -5.02]);
   const machine = page.getByRole("button", { name: "Make drink" });
   await expect(machine).toHaveAttribute("aria-keyshortcuts", "E");
-  await expect.poll(() => haloOpacity(page, "espresso-machine")).toBe(1);
+  await expect.poll(() => haloOpacity(page, "bar-counter.espresso-machine")).toBe(1);
   const mug = () => page.evaluate(() => !!window.cafeScene.getObjectByName("brewing-mug"));
   expect(await mug()).toBe(false);
   // Also catch static, instanced cups (the old scenery used torus handles).
@@ -129,7 +134,7 @@ test("the machine starts empty, brews on E and hands over a hot drink", async ({
 test("the glass case opens on click and swings out to hand over a pastry", async ({ page }) => {
   const canvas = await visit(page, [5.01, 0, -2.15]);
   await expect(page.getByRole("button", { name: "Take pastry" })).toHaveAttribute("aria-keyshortcuts", "E");
-  await expect.poll(() => haloOpacity(page, "pastry-cupboard")).toBe(1);
+  await expect.poll(() => haloOpacity(page, "bar-counter.pastry-cupboard")).toBe(1);
   await canvas.click({ position: await project(page, cupboardPoint) });
   const menu = page.getByRole("dialog", { name: "Pastry cupboard" });
   await expect(menu.getByRole("button", { name: "Matcha Scone" })).toBeVisible();
