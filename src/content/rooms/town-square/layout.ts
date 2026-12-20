@@ -1,0 +1,54 @@
+import type { Footprint, Seat } from "@sdk";
+
+// Y-up, 1 unit = 1 m. The Tavern facade runs along the north edge (-Z) and the
+// follow camera looks north across the square toward it.
+
+export const FACADE_Z = -7.35;
+export const DOOR: [number, number, number] = [0, 0, -7.2];
+export const SWITCH: [number, number, number] = [1.9, 1.84, FACADE_Z + 0.04];
+
+export const POND = { x: 3.3, z: 1.2, rx: 1.9, rz: 1.35 };
+export const TREE = { x: -4.7, z: -2.9 };
+export const SNOWMAN = { x: 6.2, z: -2.7 };
+
+/** Streetlamps flank the cobbled lane from the Tavern door. */
+export const LAMPS: readonly [number, number][] = [
+  [-1.75, -4.4],
+  [1.75, -4.4],
+  [-1.75, 3.7],
+  [1.75, 3.7],
+];
+
+export const SOUTH_BENCH = { x: 3.6, z: 4.45, length: 2.3 };
+export const WEST_BENCH = { x: -2.65, z: 1.2, length: 2.3 };
+export const BENCH_DEPTH = 0.62;
+export const CUSHION = 0.48;
+
+const pondCenter: [number, number, number] = [POND.x, 0.3, POND.z];
+
+export const seats: Seat[] = [
+  ...[-0.6, 0.6].map((dx, i) => ({
+    id: `square-south-bench-${i}`,
+    x: SOUTH_BENCH.x + dx,
+    z: SOUTH_BENCH.z - 0.04,
+    height: CUSHION,
+    rotationY: Math.PI,
+    lookTarget: pondCenter,
+  })),
+  ...[-0.6, 0.6].map((dz, i) => ({
+    id: `square-west-bench-${i}`,
+    x: WEST_BENCH.x + 0.04,
+    z: WEST_BENCH.z + dz,
+    height: CUSHION,
+    rotationY: Math.PI / 2,
+    lookTarget: pondCenter,
+  })),
+];
+
+export const colliders: Footprint[] = [
+  { x: TREE.x, z: TREE.z, radius: 0.95 },
+  { x: SNOWMAN.x, z: SNOWMAN.z, radius: 0.42 },
+  ...LAMPS.map(([x, z]) => ({ x, z, radius: 0.14 })),
+  { x: SOUTH_BENCH.x, z: SOUTH_BENCH.z, width: SOUTH_BENCH.length, depth: BENCH_DEPTH },
+  { x: WEST_BENCH.x, z: WEST_BENCH.z, width: BENCH_DEPTH, depth: WEST_BENCH.length },
+];
