@@ -64,7 +64,7 @@ export function WalkStick() {
 
 function Key({ children }: { children: string }) {
   return (
-    <kbd aria-hidden="true" className="hidden h-5 min-w-5 place-items-center rounded-md border border-current/35 px-1 font-sans text-[11px] font-semibold sm:grid pointer-coarse:hidden">
+    <kbd aria-hidden="true" className="hidden h-5 min-w-5 place-items-center rounded-md border border-current/35 px-1 text-xs font-medium sm:grid pointer-coarse:hidden">
       {children}
     </kbd>
   );

@@ -241,7 +241,7 @@ export function WorldTargets({ children }: { children: (target: Target) => React
               {shortcut && (
                 <kbd
                   aria-hidden="true"
-                  className={`-ml-1 grid size-5 shrink-0 place-items-center rounded-md font-sans text-xs pointer-coarse:hidden ${
+                  className={`-ml-1 grid size-5 shrink-0 place-items-center rounded-md text-xs font-medium pointer-coarse:hidden ${
                     ownsKey ? "bg-[#395944] text-[#fff6e4]" : "bg-[#ddaa58] text-[#38251e]"
                   }`}
                 >
