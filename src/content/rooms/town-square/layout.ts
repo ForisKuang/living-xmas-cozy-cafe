@@ -49,7 +49,14 @@ export const seats: Seat[] = [
   })),
 ];
 
+/** Lantern posts flanking the Tavern gate, just inside the square. */
+export const GATE_LANTERNS: readonly [number, number][] = [
+  [DOOR[0] - 1.65, DOOR[2] - 0.55],
+  [DOOR[0] + 1.65, DOOR[2] - 0.55],
+];
+
 export const colliders: Footprint[] = [
+  ...GATE_LANTERNS.map(([x, z]) => ({ x, z, radius: 0.14 })),
   { x: TREE.x, z: TREE.z, radius: 0.95 },
   { x: SNOWMAN.x, z: SNOWMAN.z, radius: 0.42 },
   ...LAMPS.map(([x, z]) => ({ x, z, radius: 0.14 })),

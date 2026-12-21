@@ -3,6 +3,7 @@ import {
   BENCH_DEPTH,
   CUSHION,
   DOOR,
+  GATE_LANTERNS,
   SHOPS_Z,
   LAMPS,
   POND,
@@ -213,10 +214,12 @@ function tavernBack(m: Model) {
     // Low stone garden wall running from the door along the south edge.
     m.add("box", "#a39890", [DOOR[0] + side * 3.6, 0.42, z + 0.25], [4.3, 0.84, 0.4]);
     m.add("drift", SNOW, [DOOR[0] + side * 3.6, 0.86, z + 0.25], [2.2, 0.12, 0.24]);
-    // Wreathed lantern posts flanking the stoop.
-    m.add("drum", IRON, [DOOR[0] + side * 1.65, 0.65, z - 0.55], [0.05, 1.3, 0.05]);
-    m.add("box", IRON, [DOOR[0] + side * 1.65, 1.42, z - 0.55], [0.2, 0.26, 0.2]);
-    m.add("ring", PINE, [DOOR[0] + side * 1.65, 1.0, z - 0.55], [0.12, 0.12, 0.25], [Math.PI / 2, 0, 0]);
+  }
+  // Wreathed lantern posts flanking the stoop (each has a collider in layout.ts).
+  for (const [x, lz] of GATE_LANTERNS) {
+    m.add("drum", IRON, [x, 0.65, lz], [0.05, 1.3, 0.05]);
+    m.add("box", IRON, [x, 1.42, lz], [0.2, 0.26, 0.2]);
+    m.add("ring", PINE, [x, 1.0, lz], [0.12, 0.12, 0.25], [Math.PI / 2, 0, 0]);
   }
 }
 
@@ -267,9 +270,9 @@ export function townSquareLights(m: Model) {
 
 /** Always-on accents that keep paths readable with the lamps switched off. */
 export function townSquareAccents(m: Model) {
-  for (const side of [-1, 1]) {
-    m.add("glow", LANTERN, [DOOR[0] + side * 1.65, 1.42, DOOR[2] - 0.55], [0.14, 0.18, 0.14]);
-    m.add("haze", "#ffb354", [DOOR[0] + side * 1.65, 1.42, DOOR[2] - 0.6], [0.8, 0.8, 1]);
+  for (const [x, z] of GATE_LANTERNS) {
+    m.add("glow", LANTERN, [x, 1.42, z], [0.14, 0.18, 0.14]);
+    m.add("haze", "#ffb354", [x, 1.42, z - 0.05], [0.8, 0.8, 1]);
   }
   m.group([TREE.x, 0, TREE.z], 0.3, () => {
     m.add("glow", "#ffe08a", [0, 4.42, 0], [0.2, 0.2, 0.06], [0, 0, Math.PI / 4]);
