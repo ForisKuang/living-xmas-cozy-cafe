@@ -28,6 +28,7 @@ export {
   pickPaletteForIndex, type QueueTrack,
 } from "./vinyl/playlist";
 export { isConsoleCommand, type ConsoleCommand } from "../../party/protocol";
+export { atCooler, waterCooler } from "../../party/water-cooler";
 export { gapSpots as tavernGapSpots, tavernSurfaces } from "../../party/tavern-layout";
 export { useWorldFeed, confirmIntake } from "./useWorldFeed";
 export { MAX_IDEA_LENGTH, ideaValidationMessage, type Idea, type Receipt } from "./intake";
