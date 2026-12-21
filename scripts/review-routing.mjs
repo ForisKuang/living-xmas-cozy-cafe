@@ -21,9 +21,11 @@ export async function route(github, repo, run, maintainers, core) {
     pr.head.sha === run.head_sha && pr.head.ref === run.head_branch &&
     pr.head.repo?.id === run.head_repository.id;
 
-  for (const pr of await list(pulls.list, { state: "open", base: "main" })) {
+  for (const summary of await list(pulls.list, { state: "open", base: "main" })) {
+    if (!matches(summary)) continue;
+    const params = { pull_number: summary.number };
+    const { data: pr } = await pulls.get({ ...repo, ...params });
     if (!matches(pr)) continue;
-    const params = { pull_number: pr.number };
     if (automaticCandidate(pr, await list(pulls.listFiles, params))) {
       core.info("Automatic review candidate; eligibility is not approval.");
       continue;

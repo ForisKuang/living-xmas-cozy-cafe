@@ -33,7 +33,7 @@ async function simulate({ change = {}, event = {}, current = {}, reviews = [],
   const requests = [];
   const warnings = [];
   const pulls = {
-    list: [{ ...pr, ...change }], listReviews: reviews,
+    list: [{ ...pr, ...change, changed_files: undefined }], listReviews: reviews,
     listFiles: [{ filename: file, status: "added" }],
     get: async () => ({ data: { ...pr, ...change, ...current } }),
     requestReviewers: async args => requests.push(args.reviewers),
