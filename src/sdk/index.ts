@@ -78,6 +78,12 @@ export function useWorld() {
   };
 }
 
+/** Room-local equipment. Walking resumes on room change or reload. */
+export function useGait() {
+  const { selfPlayer, setGait } = useWorldContext();
+  return [selfPlayer.gait ?? "walk", setGait] as const;
+}
+
 /** Court actions use the same clock as the avatar pose, never the device wall clock. */
 export function useBeachCourt() {
   const { roomSlug, localPlayer, selfPlayer, activeInteractableSlug, activePortalPrompt,
