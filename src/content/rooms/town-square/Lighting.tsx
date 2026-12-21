@@ -47,9 +47,12 @@ export function TownSquareLighting({
   useFrame(() => {
     const { daylight, golden, dawn } = world.current;
     const watts = power.current;
-    ambient.current.intensity = lerp(0.34, 0.62, daylight) + 0.08 * watts;
+    // Moonlit fill rises a little at night when the lamps are switched off,
+    // so the lane and pond stay readable without any lamp light.
+    const moonFill = (1 - watts) * (1 - daylight);
+    ambient.current.intensity = lerp(0.34, 0.62, daylight) + 0.08 * watts + 0.16 * moonFill;
     ambient.current.color.copy(palette.night).lerp(palette.warm, daylight);
-    hemi.current.intensity = lerp(0.6, 1.15, daylight);
+    hemi.current.intensity = lerp(0.6, 1.15, daylight) + 0.22 * moonFill;
     hemi.current.color.copy(palette.skyNight).lerp(palette.skyDay, daylight);
     hemi.current.groundColor.copy(palette.snowNight).lerp(palette.snowDay, daylight);
     key.current.intensity = lerp(0.55, 1.6, daylight);

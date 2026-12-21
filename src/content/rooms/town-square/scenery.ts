@@ -51,6 +51,13 @@ function ground(m: Model) {
     }
   }
 
+  // Woven welcome mat where guests arrive, 0.9 m inside the return door.
+  const matZ = DOOR[2] + 0.9;
+  m.add("box", "#7a3b2e", [DOOR[0], 0.03, matZ], [2.04, 0.016, 0.92]);
+  for (let i = 0; i < 5; i++) {
+    m.add("box", i % 2 ? "#b13d35" : "#ddaa58", [DOOR[0], 0.04, matZ - 0.34 + i * 0.17], [1.86, 0.008, 0.07]);
+  }
+
   // Cobbled lane from the Tavern door, dusted where boots haven't reached.
   for (let row = 0; row < 34; row++) {
     const z = FACADE_Z + 0.55 + row * 0.42;
@@ -67,7 +74,7 @@ function ground(m: Model) {
 function pond(m: Model) {
   m.add("drum", "#7fb3cf", [POND.x, 0.005, POND.z], [POND.rx + 0.12, 0.012, POND.rz + 0.12]);
   m.add("drum", ICE, [POND.x, 0.018, POND.z], [POND.rx, 0.02, POND.rz]);
-  // Pale skate swirls across the ice.
+  // Pale frost swirls across the ice.
   for (let i = 0; i < 7; i++) {
     const a = i * 0.9;
     m.add("box", "#d7eef7", [POND.x + Math.cos(a) * 0.8, 0.03, POND.z + Math.sin(a) * 0.55],

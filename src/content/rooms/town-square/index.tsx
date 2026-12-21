@@ -152,7 +152,7 @@ export default defineRoom({
   slug: "town-square",
   title: "Snowy Town Square",
   description:
-    "A hushed square outside the Tavern: skate on the frozen pond, warm up on a bench under the streetlamps, or boop the snowman.",
+    "A hushed square outside the Tavern: stroll around the frozen pond, warm up on a bench under the streetlamps, or boop the snowman.",
   spawnPosition: [-0.9, 0, 1.6],
   bounds: { minX: -8.6, maxX: 8.6, minZ: -6.6, maxZ: 6.8 },
   Lighting: TownSquareLighting,
