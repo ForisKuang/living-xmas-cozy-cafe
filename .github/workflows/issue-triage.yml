@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   issues: write
+  pull-requests: read
 
 concurrency:
   group: issue-triage-${{ github.event.issue.number }}
@@ -49,7 +50,16 @@ jobs:
               return;
             }
 
-            const labelsToAdd = inferIssueLabels({
+            const { candidatesFor, screenIssue } = await import(
+              pathToFileURL(path.resolve("scripts/screen-issue.mjs")).href
+            );
+            // Never reclassify work that maintainers have already screened.
+            if (issue.labels.some(({ name }) =>
+              /^(roadmap$|status:|area:|duplicate$|invalid$)/.test(name))) return;
+
+            const candidates = await candidatesFor(github, context.repo, issue.number);
+            const flag = screenIssue(issue, candidates);
+            const labelsToAdd = flag ? [flag] : inferIssueLabels({
               action: context.payload.action,
               eventIssue,
               title: issue.title ?? "",
