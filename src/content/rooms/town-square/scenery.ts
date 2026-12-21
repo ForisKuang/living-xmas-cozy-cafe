@@ -3,7 +3,7 @@ import {
   BENCH_DEPTH,
   CUSHION,
   DOOR,
-  FACADE_Z,
+  SHOPS_Z,
   LAMPS,
   POND,
   SOUTH_BENCH,
@@ -41,6 +41,7 @@ function ground(m: Model) {
   // Packed snow field with a soft drifted rim.
   m.add("box", SNOW, [0, -0.05, 0], [70, 0.1, 70]);
   for (let i = -11; i <= 11; i++) {
+    if (Math.abs(i) < 2) continue; // keep the Tavern's back door clear
     const wobble = Math.sin(i * 7.3);
     m.add("drift", SNOW_SHADE, [i * 0.85, 0.02, 7.7 + wobble * 0.2], [0.9, 0.28 + wobble * 0.08, 0.6]);
   }
@@ -51,16 +52,16 @@ function ground(m: Model) {
     }
   }
 
-  // Woven welcome mat where guests arrive, 0.9 m inside the return door.
-  const matZ = DOOR[2] + 0.9;
+  // Woven welcome mat where guests arrive, 0.9 m inside the Tavern's back door.
+  const matZ = DOOR[2] - 0.9;
   m.add("box", "#7a3b2e", [DOOR[0], 0.03, matZ], [2.04, 0.016, 0.92]);
   for (let i = 0; i < 5; i++) {
     m.add("box", i % 2 ? "#b13d35" : "#ddaa58", [DOOR[0], 0.04, matZ - 0.34 + i * 0.17], [1.86, 0.008, 0.07]);
   }
 
-  // Cobbled lane from the Tavern door, dusted where boots haven't reached.
+  // Cobbled lane from the Tavern's back door to the shops, dusted where boots haven't reached.
   for (let row = 0; row < 34; row++) {
-    const z = FACADE_Z + 0.55 + row * 0.42;
+    const z = SHOPS_Z + 0.55 + row * 0.42;
     for (let col = -3; col <= 3; col++) {
       const dust = Math.sin(col * 19 + row * 11);
       if (dust < -0.7) continue;
@@ -147,48 +148,75 @@ function streetlampPosts(m: Model) {
   }
 }
 
-function facade(m: Model) {
+function shopfronts(m: Model) {
   const depth = 1.2;
-  const z = FACADE_Z - depth / 2;
+  const z = SHOPS_Z - depth / 2;
   const height = 4.3;
   m.add("box", PLASTER, [0, height / 2, z], [22, height, depth]);
   // Stone plinth and timber framing.
-  m.add("box", "#8e7f76", [0, 0.3, FACADE_Z - 0.02], [22, 0.6, 0.08]);
+  m.add("box", "#8e7f76", [0, 0.3, SHOPS_Z - 0.02], [22, 0.6, 0.08]);
   for (const x of [-10, -6.2, -2.6, 2.6, 6.2, 10]) {
-    m.add("box", WALNUT, [x, height / 2, FACADE_Z + 0.02], [0.24, height, 0.1]);
+    m.add("box", WALNUT, [x, height / 2, SHOPS_Z + 0.02], [0.24, height, 0.1]);
   }
-  m.add("box", WALNUT, [0, 3.35, FACADE_Z + 0.03], [22, 0.18, 0.1]);
+  m.add("box", WALNUT, [0, 3.35, SHOPS_Z + 0.03], [22, 0.18, 0.1]);
   // Roof eave heavy with snow.
-  m.add("box", WALNUT, [0, height + 0.1, FACADE_Z - 0.2], [22.4, 0.22, 1.1], [-0.5, 0, 0]);
-  m.add("box", SNOW, [0, height + 0.32, FACADE_Z - 0.32], [22.5, 0.3, 1.15], [-0.5, 0, 0]);
+  m.add("box", WALNUT, [0, height + 0.1, SHOPS_Z - 0.2], [22.4, 0.22, 1.1], [-0.5, 0, 0]);
+  m.add("box", SNOW, [0, height + 0.32, SHOPS_Z - 0.32], [22.5, 0.3, 1.15], [-0.5, 0, 0]);
   for (let i = -12; i <= 12; i++) {
-    m.add("cone", "#dff1ff", [i * 0.9 + 0.3 * Math.sin(i), height - 0.05, FACADE_Z + 0.22],
+    m.add("cone", "#dff1ff", [i * 0.9 + 0.3 * Math.sin(i), height - 0.05, SHOPS_Z + 0.22],
       [0.04, 0.18 + 0.1 * Math.abs(Math.sin(i * 2.3)), 0.04], [Math.PI, 0, 0]);
   }
 
-  // Wreath and swag above the door.
-  m.add("ring", PINE, [DOOR[0], 3.05, FACADE_Z + 0.1], [0.42, 0.42, 1.6]);
-  m.add("box", CRANBERRY, [DOOR[0], 2.72, FACADE_Z + 0.14], [0.22, 0.16, 0.06]);
+  // Wide bakery window at the end of the lane.
+  m.add("box", WALNUT, [DOOR[0], 1.8, SHOPS_Z + 0.02], [2.6, 1.7, 0.1]);
+  m.add("glow", LANTERN, [DOOR[0], 1.8, SHOPS_Z + 0.06], [2.4, 1.5, 0.04]);
+  for (const dx of [-0.6, 0, 0.6]) m.add("box", WALNUT, [DOOR[0] + dx, 1.8, SHOPS_Z + 0.09], [0.05, 1.5, 0.04]);
+  m.add("box", WALNUT, [DOOR[0], 2.05, SHOPS_Z + 0.09], [2.4, 0.05, 0.04]);
+  m.add("haze", "#ff9a3c", [DOOR[0], 1.8, SHOPS_Z + 0.2], [3.6, 2.6, 1]);
+  m.add("box", CHESTNUT, [DOOR[0], 0.88, SHOPS_Z + 0.2], [2.5, 0.22, 0.34]);
+  m.add("drift", SNOW, [DOOR[0], 1.01, SHOPS_Z + 0.2], [1.2, 0.07, 0.16]);
+
+  // Wreath and swag above the bakery window.
+  m.add("ring", PINE, [DOOR[0], 3.05, SHOPS_Z + 0.1], [0.42, 0.42, 1.6]);
+  m.add("box", CRANBERRY, [DOOR[0], 2.72, SHOPS_Z + 0.14], [0.22, 0.16, 0.06]);
   for (let i = -6; i <= 6; i++) {
     const t = i / 6;
-    m.add("drift", PINE, [DOOR[0] + t * 1.45, 2.92 - 0.25 * (1 - t * t), FACADE_Z + 0.08], [0.16, 0.1, 0.08]);
+    m.add("drift", PINE, [DOOR[0] + t * 1.45, 2.92 - 0.25 * (1 - t * t), SHOPS_Z + 0.08], [0.16, 0.1, 0.08]);
   }
 
-  // Hanging tavern sign on a brass bracket.
-  m.rod(BRASS, [-1.45, 3.05, FACADE_Z + 0.04], [-1.45, 3.05, FACADE_Z + 0.85], 0.025);
-  m.add("box", WALNUT, [-1.45, 2.62, FACADE_Z + 0.72], [0.05, 0.62, 0.66]);
-  m.add("drum", BRASS, [-1.45, 2.64, FACADE_Z + 0.72], [0.17, 0.06, 0.17], [0, 0, Math.PI / 2]);
+  // Hanging bakery sign on a brass bracket.
+  m.rod(BRASS, [-1.45, 3.05, SHOPS_Z + 0.04], [-1.45, 3.05, SHOPS_Z + 0.85], 0.025);
+  m.add("box", WALNUT, [-1.45, 2.62, SHOPS_Z + 0.72], [0.05, 0.62, 0.66]);
+  m.add("drum", BRASS, [-1.45, 2.64, SHOPS_Z + 0.72], [0.17, 0.06, 0.17], [0, 0, Math.PI / 2]);
 
   // Mullioned windows and snowy flower boxes.
   for (const x of [-8.1, -4.4, 4.4, 8.1]) {
-    m.add("box", WALNUT, [x, 1.75, FACADE_Z + 0.02], [1.6, 1.5, 0.1]);
-    m.add("glow", LANTERN, [x, 1.75, FACADE_Z + 0.06], [1.4, 1.3, 0.04]);
-    m.add("box", WALNUT, [x, 1.75, FACADE_Z + 0.09], [0.05, 1.3, 0.04]);
-    m.add("box", WALNUT, [x, 1.85, FACADE_Z + 0.09], [1.4, 0.05, 0.04]);
-    m.add("haze", "#ff9a3c", [x, 1.75, FACADE_Z + 0.2], [2.4, 2.2, 1]);
-    m.add("box", CHESTNUT, [x, 0.92, FACADE_Z + 0.18], [1.5, 0.22, 0.3]);
-    m.add("drift", SNOW, [x, 1.05, FACADE_Z + 0.18], [0.75, 0.07, 0.15]);
-    for (let i = -2; i <= 2; i++) m.add("ball", PINE, [x + i * 0.28, 1.12, FACADE_Z + 0.2], [0.11, 0.09, 0.09]);
+    m.add("box", WALNUT, [x, 1.75, SHOPS_Z + 0.02], [1.6, 1.5, 0.1]);
+    m.add("glow", LANTERN, [x, 1.75, SHOPS_Z + 0.06], [1.4, 1.3, 0.04]);
+    m.add("box", WALNUT, [x, 1.75, SHOPS_Z + 0.09], [0.05, 1.3, 0.04]);
+    m.add("box", WALNUT, [x, 1.85, SHOPS_Z + 0.09], [1.4, 0.05, 0.04]);
+    m.add("haze", "#ff9a3c", [x, 1.75, SHOPS_Z + 0.2], [2.4, 2.2, 1]);
+    m.add("box", CHESTNUT, [x, 0.92, SHOPS_Z + 0.18], [1.5, 0.22, 0.3]);
+    m.add("drift", SNOW, [x, 1.05, SHOPS_Z + 0.18], [0.75, 0.07, 0.15]);
+    for (let i = -2; i <= 2; i++) m.add("ball", PINE, [x + i * 0.28, 1.12, SHOPS_Z + 0.2], [0.11, 0.09, 0.09]);
+  }
+}
+
+/**
+ * The Tavern's back garden on the south edge. Everything stays under the
+ * camera's sightline so guests arriving through the gate are never hidden.
+ */
+function tavernBack(m: Model) {
+  const z = DOOR[2];
+  m.add("box", "#8e7f76", [DOOR[0], 0.04, z - 0.1], [2.2, 0.08, 0.5]);
+  for (const side of [-1, 1]) {
+    // Low stone garden wall running from the door along the south edge.
+    m.add("box", "#a39890", [DOOR[0] + side * 3.6, 0.42, z + 0.25], [4.3, 0.84, 0.4]);
+    m.add("drift", SNOW, [DOOR[0] + side * 3.6, 0.86, z + 0.25], [2.2, 0.12, 0.24]);
+    // Wreathed lantern posts flanking the stoop.
+    m.add("drum", IRON, [DOOR[0] + side * 1.65, 0.65, z - 0.55], [0.05, 1.3, 0.05]);
+    m.add("box", IRON, [DOOR[0] + side * 1.65, 1.42, z - 0.55], [0.2, 0.26, 0.2]);
+    m.add("ring", PINE, [DOOR[0] + side * 1.65, 1.0, z - 0.55], [0.12, 0.12, 0.25], [Math.PI / 2, 0, 0]);
   }
 }
 
@@ -207,7 +235,8 @@ function edgePines(m: Model) {
 export function townSquare(m: Model) {
   ground(m);
   pond(m);
-  facade(m);
+  shopfronts(m);
+  tavernBack(m);
   tree(m);
   streetlampPosts(m);
   bench(m, SOUTH_BENCH.x, SOUTH_BENCH.z, Math.PI, SOUTH_BENCH.length);
@@ -238,6 +267,10 @@ export function townSquareLights(m: Model) {
 
 /** Always-on accents that keep paths readable with the lamps switched off. */
 export function townSquareAccents(m: Model) {
+  for (const side of [-1, 1]) {
+    m.add("glow", LANTERN, [DOOR[0] + side * 1.65, 1.42, DOOR[2] - 0.55], [0.14, 0.18, 0.14]);
+    m.add("haze", "#ffb354", [DOOR[0] + side * 1.65, 1.42, DOOR[2] - 0.6], [0.8, 0.8, 1]);
+  }
   m.group([TREE.x, 0, TREE.z], 0.3, () => {
     m.add("glow", "#ffe08a", [0, 4.42, 0], [0.2, 0.2, 0.06], [0, 0, Math.PI / 4]);
     m.add("glow", "#ffe08a", [0, 4.42, 0], [0.2, 0.2, 0.06]);

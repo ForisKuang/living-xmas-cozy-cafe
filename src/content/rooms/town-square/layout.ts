@@ -1,11 +1,15 @@
 import type { Footprint, Seat } from "@sdk";
 
-// Y-up, 1 unit = 1 m. The Tavern facade runs along the north edge (-Z) and the
-// follow camera looks north across the square toward it.
+// Y-up, 1 unit = 1 m. The Tavern's Town Square door is on its north wall, so
+// the square lies north of the Tavern: guests arrive through the Tavern's back
+// door on the south edge (+Z) and the follow camera looks north across the
+// square toward a row of snowy shopfronts.
 
-export const FACADE_Z = -7.35;
-export const DOOR: [number, number, number] = [0, 0, -7.2];
-export const SWITCH: [number, number, number] = [1.9, 1.84, FACADE_Z + 0.04];
+export const SHOPS_Z = -7.35;
+export const DOOR: [number, number, number] = [0, 0, 7.2];
+/** Faces north into the square. */
+export const DOOR_YAW = Math.PI;
+export const SWITCH: [number, number, number] = [1.9, 1.84, SHOPS_Z + 0.04];
 
 export const POND = { x: 3.3, z: 1.2, rx: 1.9, rz: 1.35 };
 export const TREE = { x: -4.7, z: -2.9 };
