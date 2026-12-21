@@ -29,7 +29,7 @@ test("only unmixed human candidates go to Autoapprover", () => {
   assert.equal(automaticCandidate({ ...pr, user: bot }, [note]), false);
 });
 
-async function simulate({ change = {}, event = {}, current = {}, reviews = [],
+async function simulate({ machines, change = {}, event = {}, current = {}, reviews = [],
   file = "src/core/EmoteBar.tsx", pool = "AUTHOR,reader,bot,staff" } = {}) {
   const requests = [];
   const warnings = [];
@@ -48,7 +48,7 @@ async function simulate({ change = {}, event = {}, current = {}, reviews = [],
     }),
   };
   await route({ rest: { pulls, repos }, paginate: async rows => rows }, {},
-    { ...run, ...event }, pool, { warning: msg => warnings.push(msg), info() {} });
+    { ...run, ...event }, pool, { warning: msg => warnings.push(msg), info() {} }, machines);
   return { requests, warnings };
 }
 
@@ -57,6 +57,8 @@ test("routes protected changes and integration-authored notes to a human writer"
     const change = file === note.filename ? { user: bot } : {};
     assert.deepEqual((await simulate({ file, change, pool: "reader,bot,staff" })).requests, [["staff"]]);
   }
+  const machine = await simulate({ file: note.filename, machines: "Author,Service", pool: "service,staff" });
+  assert.deepEqual(machine.requests, [["staff"]]);
   const result = await simulate({ pool: "author,reader,bot" });
   assert.equal(result.warnings.length, 1);
   assert.deepEqual(result.requests, []);

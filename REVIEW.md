@@ -44,7 +44,10 @@ Focus findings strictly on real bugs, security/griefing risks, or theme violatio
    change the author of an existing PR.
 3. Designate independent human maintainers with write access. Set the repository
    Actions variable `REVIEW_MAINTAINERS` to their GitHub logins, in preference
-   order, comma-separated without @ signs. After successful CI Guardrails on a
+   order, comma-separated without @ signs. GitHub also classifies some service
+   users as User. List those logins in `REVIEW_MACHINE_ACCOUNTS` (same format)
+   and exclude them separately from live Autoapprover enrollment. The router
+   cannot detect undisclosed service users. After successful CI Guardrails on a
    non-draft PR to main, Route independent review requests one eligible
    non-author for bot-authored or out-of-scope changes. Without an eligible
    reviewer the run warns; it never defaults to the owner. Rerun CI for

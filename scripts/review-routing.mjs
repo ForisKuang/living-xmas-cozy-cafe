@@ -11,7 +11,12 @@ export function automaticCandidate(pr, files) {
   );
 }
 
-export async function route(github, repo, run, maintainers, core) {
+function logins(value) {
+  return new Set((value ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean));
+}
+
+export async function route(github, repo, run, maintainers, core, machineAccounts) {
+  const machines = logins(machineAccounts);
   if (run.event !== "pull_request" || run.conclusion !== "success" || !run.head_repository) return;
   const { pulls, repos } = github.rest;
   const list = (method, params) => github.paginate(method, { ...repo, ...params, per_page: 100 });
@@ -29,17 +34,19 @@ export async function route(github, repo, run, maintainers, core) {
     const params = { pull_number: summary.number };
     const { data: pr } = await pulls.get({ ...repo, ...params });
     if (!matches(pr)) continue;
-    if (automaticCandidate(pr, await list(pulls.listFiles, params))) {
+    if (!machines.has(pr.user.login.toLowerCase()) &&
+        automaticCandidate(pr, await list(pulls.listFiles, params))) {
       core.info("Automatic review candidate; eligibility is not approval.");
       continue;
     }
 
     const reviews = await list(pulls.listReviews, params);
-    const pool = new Set((maintainers ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean));
+    const pool = logins(maintainers);
     pool.delete(pr.user.login.toLowerCase());
     const eligible = new Set();
     let reviewed = false;
     for (const username of pool) {
+      if (machines.has(username)) continue;
       const { data } = await repos.getCollaboratorPermissionLevel({ ...repo, username })
         .catch(error => {
           if (error.status === 404) return { data: {} };
