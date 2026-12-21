@@ -3,9 +3,11 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { activities, type Activity } from "../../party/protocol";
 import { needsWorkspace, sharedCounter } from "../../party/servings";
+import { MAX_FRAME } from "./floor";
 import { useWorldContext } from "./WorldProvider";
 
 const STICK_DEAD_ZONE = 8;
+const MAX_STICK_LEGS = 64;
 const STICK_MAX_TRAVEL = 36;
 const STICK_KNOB_TRAVEL = 30;
 
@@ -49,8 +51,31 @@ export function WalkStick() {
       autoWalk.current = null;
     }
     const previous = walkInput.current;
-    const startedAt = previous.x || previous.z ? previous.startedAt : performance.now();
-    walkInput.current = { x, z, startedAt };
+    if (magnitude && (previous.x || previous.z)) {
+      if (previous.x === x && previous.z === z) return;
+      const now = performance.now();
+      const movedAt = e.nativeEvent.timeStamp;
+      const until = movedAt > 0 && movedAt <= now ? movedAt : now;
+      const legs = previous.legs ?? [];
+      while (legs.length && legs[0].until <= until - MAX_FRAME * 1000) legs.shift();
+      if (until > (legs.at(-1)?.until ?? previous.startedAt ?? 0)) {
+        // At high pointer rates merge the closest samples, retaining long holds.
+        if (legs.length === MAX_STICK_LEGS) {
+          let closest = 1;
+          for (let i = 2; i < legs.length; i++) {
+            if (legs[i].until - legs[i - 1].until < legs[closest].until - legs[closest - 1].until) {
+              closest = i;
+            }
+          }
+          legs[closest - 1].until = legs[closest].until;
+          legs.splice(closest, 1);
+        }
+        legs.push({ x: previous.x, z: previous.z, until });
+      }
+      walkInput.current = { x, z, startedAt: previous.startedAt, legs };
+    } else {
+      walkInput.current = { x, z, startedAt: magnitude ? performance.now() : undefined };
+    }
     knob.current.style.transform = magnitude
       ? `translate(${x * STICK_KNOB_TRAVEL}px, ${z * STICK_KNOB_TRAVEL}px)`
       : "";
