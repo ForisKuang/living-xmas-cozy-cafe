@@ -37,7 +37,7 @@ import type {
 } from "./protocol";
 import { guestName, headLook, isActivity, JOIN_COOLDOWN_MS, LOOK_INTERVAL_MS, PLAYER_RELAY_INTERVAL_MS } from "./protocol";
 import { changeCandles, initialCandles, type CandleAction } from "./candles";
-import { EMOTE_COOLDOWN_MS, EMOTE_EVENT, EMOTE_NAMESPACE, isEmote } from "../src/core/avatars/emotes";
+import { EMOTE_COOLDOWN_MS, EMOTE_EVENT, EMOTE_NAMESPACE, isEmote } from "./protocol";
 import { resolveAvatar } from "../src/core/avatars/catalog";
 import { sanitizeOutfit } from "../src/core/avatars/outfits";
 import { initialHearth, stoke, type Hearth } from "./hearth";

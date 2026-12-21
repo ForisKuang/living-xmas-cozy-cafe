@@ -41,7 +41,7 @@ import { interactionTargets, portalAccess, type RoomProp, type Target } from "./
 import { consumeReloadSnapshot, type ReloadSnapshot } from "./reloadSnapshot";
 import { guestDistance, useTavernAudio } from "./useTavernAudio";
 import type { CozySound } from "./soundEffects";
-import { EMOTE_EVENT, EMOTE_NAMESPACE } from "./avatars/emotes";
+import { EMOTE_EVENT, EMOTE_NAMESPACE } from "../../party/protocol";
 import { isAvatarId, resolveAvatar } from "./avatars/catalog";
 import { resolveOutfit, sanitizeOutfit } from "./avatars/outfits";
 import { changeCandles, initialCandles, type CandleState, type CandleAction } from "../../party/candles";
@@ -148,6 +148,7 @@ export interface WorldContextValue {
   setSoundMuted: (muted: boolean) => void;
   notifications: ReturnType<typeof useBrowserNotifications>["notifications"];
   playSfx: (sound: CozySound) => void;
+  stopEmoteSound: (senderId: string) => void;
   candleTimes: Record<string, number>;
   roomState: Record<string, Record<string, unknown>>;
   activeInteractableSlug: string | null;
@@ -530,12 +531,28 @@ function WorldSession({ children, fireplace, disabledSlugs, serverDate, allRooms
       sinceLanding: (age - LANDING_MS) / 1000,
     };
   }, [hearth]);
+  const subscribeNamespaceEvent = useCallback(
+    (namespace: string, event: string, handler: EventHandler) => {
+      const key = `${namespace}:${event}`;
+      let set = eventListenersRef.current.get(key);
+      if (!set) {
+        set = new Set();
+        eventListenersRef.current.set(key, set);
+      }
+      set.add(handler);
+      return () => {
+        set?.delete(handler);
+      };
+    },
+    [],
+  );
   const sounds = useTavernAudio({
     roomSlug: room?.slug, seats: floor.seats, fireplace: fireplace ? room?.hearth?.position : undefined,
     counter: roomInteractables.find(item => item.slug === sharedCounter)?.position,
-    hearth, soundMuted, selfPlayer, others, tasting, consumables,
+    hearth, soundMuted, selfPlayer, others, tasting, consumables, subscribeNamespaceEvent,
   });
   const playSfx = useCallback((sound: CozySound) => sounds.current?.play(sound), [sounds]);
+  const stopEmoteSound = useCallback((senderId: string) => sounds.current?.stopEmote(senderId), [sounds]);
 
   const slideCoaster = useCallback((slide: Parameters<typeof applySlide>[0], remote = false) => {
     const motion = applySlide(slide);
@@ -1088,22 +1105,6 @@ function WorldSession({ children, fireplace, disabledSlugs, serverDate, allRooms
     [selfId, sendSocket, localPlayer],
   );
 
-  const subscribeNamespaceEvent = useCallback(
-    (namespace: string, event: string, handler: EventHandler) => {
-      const key = `${namespace}:${event}`;
-      let set = eventListenersRef.current.get(key);
-      if (!set) {
-        set = new Set();
-        eventListenersRef.current.set(key, set);
-      }
-      set.add(handler);
-      return () => {
-        set?.delete(handler);
-      };
-    },
-    [],
-  );
-
   const commitPassage = useCallback(
     ({ from, to }: Passage) => {
       if (room !== from || !rooms.includes(to) || pending.current) return false;
@@ -1379,6 +1380,7 @@ function WorldSession({ children, fireplace, disabledSlugs, serverDate, allRooms
     setSoundMuted,
     notifications,
     playSfx,
+    stopEmoteSound,
     roomState,
     candleTimes,
     activeInteractableSlug,

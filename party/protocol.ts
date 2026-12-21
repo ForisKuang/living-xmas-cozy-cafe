@@ -42,6 +42,17 @@ export const HEARTBEAT_INTERVAL_MS = 30_000;
 export const CONNECTION_TIMEOUT_MS = 150_000;
 export const PROP_COOLDOWN_MS = 800;
 
+// Transient namespace events. Only the ID travels over the wire.
+export const EMOTE_NAMESPACE = "cafe-avatars";
+export const EMOTE_EVENT = "emote";
+export const EMOTE_COOLDOWN_MS = 600;
+export const emoteIds = ["wave", "cheer", "dance", "spin", "yawn", "heart", "party", "giggle", "clap"] as const;
+export type EmoteId = typeof emoteIds[number];
+
+export function isEmote(value: unknown): value is EmoteId {
+  return emoteIds.some(id => id === value);
+}
+
 const consoleCommands = [
   "status", "agents", "ship", "coffee", "cozy", "credits", "sudo coffee", "meow", "git blame",
 ] as const;
