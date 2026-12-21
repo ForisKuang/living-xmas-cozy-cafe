@@ -49,8 +49,14 @@ Focus findings strictly on real bugs, security/griefing risks, or theme violatio
    and exclude them separately from live Autoapprover enrollment. The router
    cannot detect undisclosed service users. After successful CI Guardrails on a
    non-draft PR to main, Route independent review requests one eligible
-   non-author for bot-authored or out-of-scope changes. Without an eligible
-   reviewer the run warns; it never defaults to the owner. Rerun CI for
+   non-author for bot-authored or out-of-scope changes.
+   Listing the repository owner explicitly enables **last resort only**,
+   regardless of list order. Request the owner only on a definite human
+   hold when no other independent human writer exists and no review request
+   is pending. If another writer exists but is not designated, configure
+   them instead. An owner-authored policy or workflow PR needs an independent
+   maintainer with write access before rollout; the owner cannot self-approve.
+   Without an eligible reviewer the run warns. Rerun CI for
    existing PRs after setup or retargeting. Review stacks again against main.
    If GitHub omits the PR association (common on forks), route manually;
    the job warns rather than guessing the tested base from the head SHA.

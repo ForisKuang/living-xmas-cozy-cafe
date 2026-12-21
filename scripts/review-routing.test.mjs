@@ -29,7 +29,7 @@ test("only unmixed human candidates go to Autoapprover", () => {
   assert.equal(automaticCandidate({ ...pr, user: bot }, [note]), false);
 });
 
-async function simulate({ mode = "100644", machines, change = {}, event = {}, current = {}, reviews = [],
+async function simulate({ writers = ["staff", "service", "eambutu"], mode = "100644", machines, change = {}, event = {}, current = {}, reviews = [],
   file = "src/core/EmoteBar.tsx", pool = "AUTHOR,reader,bot,staff" } = {}) {
   const requests = [];
   const warnings = [];
@@ -40,15 +40,16 @@ async function simulate({ mode = "100644", machines, change = {}, event = {}, cu
     requestReviewers: async args => requests.push(args.reviewers),
   };
   const repos = {
-    getCollaboratorPermissionLevel: async ({ username }) => ({
-      data: {
-        permission: username === "reader" ? "read" : "write",
-        user: { id: 2, type: username === "bot" ? "Bot" : "User" },
-      },
-    }),
+    listCollaborators: [
+      ...writers.map((login, index) => ({
+        login, id: index + 2, type: "User", permissions: { push: true },
+      })),
+      { login: "reader", type: "User", permissions: { push: false } },
+      { login: "bot", type: "Bot", permissions: { push: true } },
+    ],
   };
   const git = { getTree: async () => ({ data: { tree: [{ path: file, mode }] } }) };
-  await route({ rest: { pulls, repos, git }, paginate: async rows => rows }, {},
+  await route({ rest: { pulls, repos, git }, paginate: async rows => rows }, { owner: "eambutu" },
     { ...run, ...event }, pool, { warning: msg => warnings.push(msg), info() {} }, machines);
   return { requests, warnings };
 }
@@ -78,4 +79,16 @@ test("skips stacks, drafts, mismatched sources, stale heads and duplicate reques
     { current: { requested_reviewers: [{ login: "Staff" }] } }, { file: note.filename },
   ]) assert.deepEqual((await simulate(args)).requests, []);
   assert.deepEqual((await simulate({ reviews: [{ ...review, commit_id: "old" }] })).requests, [["staff"]]);
+});
+
+test("owner must opt in and be the only possible independent writer", async () => {
+  const fallback = { writers: ["eambutu"], pool: "Eambutu,staff" };
+  assert.deepEqual((await simulate(fallback)).requests, [["eambutu"]]);
+  assert.deepEqual((await simulate({ pool: fallback.pool })).requests, [["staff"]]);
+  for (const override of [
+    { pool: "" }, { file: note.filename }, { change: { user: { type: "User", login: "Eambutu" } } },
+    { writers: ["eambutu", "other"] }, { current: { requested_teams: [{ slug: "team" }] } },
+    { current: { requested_reviewers: [{ login: "other" }] } },
+    { reviews: [{ user: { id: 2 }, state: "APPROVED", commit_id: "head" }] },
+  ]) assert.deepEqual((await simulate({ ...fallback, ...override })).requests, []);
 });

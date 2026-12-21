@@ -1,7 +1,7 @@
 // This filter only decides whom to notify. Autoapprover evaluates the full policy.
-export function automaticCandidate(pr, files) {
+export function automaticCandidate(pr, files, requirePatch = true) {
   if (pr.user.type !== "User" || !files.length || files.length !== pr.changed_files) return false;
-  if (files.some(f => f.previous_filename || !f.patch)) return false;
+  if (files.some(f => f.previous_filename || (requirePatch && !f.patch))) return false;
   return files.every(f =>
     f.status === "added" && /^docs\/architecture\/[a-z0-9]+(-[a-z0-9]+)*\.md$/.test(f.filename)
   ) || files.every(f =>
@@ -45,34 +45,34 @@ export async function route(github, repo, run, maintainers, core, machineAccount
     const { data: pr } = await pulls.get({ ...repo, ...params });
     if (!matches(pr)) continue;
     const files = await list(pulls.listFiles, params);
-    if (!machines.has(pr.user.login.toLowerCase()) && automaticCandidate(pr, files) &&
+    const machine = machines.has(pr.user.login.toLowerCase());
+    if (!machine && automaticCandidate(pr, files) &&
         await ordinaryFiles(github, repo, pr, files)) {
       core.info("Automatic review candidate; eligibility is not approval.");
       continue;
     }
 
-    const reviews = await list(pulls.listReviews, params);
+    const owner = repo.owner.toLowerCase();
     const pool = logins(maintainers);
-    pool.delete(pr.user.login.toLowerCase());
-    const eligible = new Set();
-    let reviewed = false;
-    for (const username of pool) {
-      if (machines.has(username)) continue;
-      const { data } = await repos.getCollaboratorPermissionLevel({ ...repo, username })
-        .catch(error => {
-          if (error.status === 404) return { data: {} };
-          throw error;
-        });
-      if (data.user?.type !== "User" || data.user.id === pr.user.id || !["write", "admin"].includes(data.permission)) continue;
-      if (reviews.some(r => r.user?.id === data.user.id && r.commit_id === pr.head.sha &&
-          ["APPROVED", "CHANGES_REQUESTED"].includes(r.state))) {
-        reviewed = true;
-        break;
-      }
-      eligible.add(username);
-    }
-    if (reviewed) continue;
-    const [reviewer] = eligible;
+    const collaborators = await list(repos.listCollaborators, { affiliation: "all" });
+    const writers = collaborators.filter(user =>
+      user.type === "User" && user.permissions?.push && user.id !== pr.user.id &&
+      user.login.toLowerCase() !== pr.user.login.toLowerCase() &&
+      !machines.has(user.login.toLowerCase())
+    );
+    const eligible = new Set(writers.map(user => user.login.toLowerCase()));
+    const reviews = await list(pulls.listReviews, params);
+    if (reviews.some(r => r.commit_id === pr.head.sha &&
+        ["APPROVED", "CHANGES_REQUESTED"].includes(r.state) &&
+        writers.some(user => user.id === r.user?.id))) continue;
+
+    // Listing the owner opts into fallback, never into ordinary rotation.
+    const primary = [...pool].find(login => login !== owner && eligible.has(login));
+    const definiteHold = machine || pr.user.type === "Bot" ||
+      (files.length > 0 && files.length === pr.changed_files && !automaticCandidate(pr, files, false));
+    const ownerOnly = pool.has(owner) && eligible.has(owner) && eligible.size === 1 &&
+      collaborators.every(user => typeof user.permissions?.push === "boolean");
+    const reviewer = primary ?? (ownerOnly && definiteHold ? owner : undefined);
     if (!reviewer) {
       core.warning(`PR #${pr.number}: configure an independent human with write access in REVIEW_MAINTAINERS.`);
       continue;
@@ -80,6 +80,7 @@ export async function route(github, repo, run, maintainers, core, machineAccount
 
     const { data: current } = await pulls.get({ ...repo, ...params });
     if (!matches(current) || current.base.sha !== pr.base.sha) continue;
+    if (reviewer === owner && (current.requested_reviewers.length || current.requested_teams?.length)) continue;
     if (current.requested_reviewers.some(user => eligible.has(user.login.toLowerCase()))) continue;
     await pulls.requestReviewers({ ...repo, ...params, reviewers: [reviewer] });
   }
