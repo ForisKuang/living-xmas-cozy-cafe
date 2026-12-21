@@ -234,7 +234,8 @@ export function useRallyFeedback(
     if (ribbon.current.visible) drawRibbon(elapsed, camera);
 
     // Anchor to first contact, not the subsequent bounces or a delayed hit event.
-    cheer.current.visible = animate && spike && onSand && sandAge < 1;
+    const cleanSpike = spike && !impact && ball.target[0] >= -4.6 && ball.target[0] <= 6.6;
+    cheer.current.visible = animate && cleanSpike && onSand && sandAge < 1;
     if (cheer.current.visible) {
       cheer.current.position.set(landing.x, 1.45 + 0.55 * sandAge, landing.z);
       cheer.current.material.opacity = Math.min(1, sandAge * 12, (1 - sandAge) * 3);

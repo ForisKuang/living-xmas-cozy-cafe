@@ -16,9 +16,11 @@ export const BUMP_REACH = 3.2;
 export const BLOCK_NET_DIST = 1.5;
 export const BLOCK_X_ZONE = 0.85;
 export const BLOCK_Z_REACH = 1.45;
-export const SPIKE_NET_DIST = 1.25;
+export const SPIKE_NET_DIST = 2.8;
 export const SPIKE_REACH = 1.45;
 export const SPIKE_MIN_HEIGHT = 1.65;
+export const SPIKE_SWEET_MIN_HEIGHT = 2.15;
+export const SPIKE_SWEET_MAX_HEIGHT = 3.65;
 export const SPIKE_MAX_HEIGHT = 5.0;
 export const SPIKE_WINDUP_MS = 220;
 export const SPIKE_WINDUP_MAX_MS = 650;
@@ -283,17 +285,39 @@ export function freeBallPositionAt(ball: VolleyBall, elapsedSec: number): Vec3 {
   if (duration <= 0.01) {
     return [ox, BALL_RADIUS, oz];
   }
-  if (elapsedSec >= duration) {
+  const vx = clampNum(ball.velocity[0], -18, 18);
+  const vy = clampNum(ball.velocity[1], -18, 18);
+  const vz = clampNum(ball.velocity[2], -18, 18);
+  const t = Math.max(0, elapsedSec);
+  const impact = netImpact({ origin: [ox, oy, oz], velocity: [vx, vy, vz], flightDuration: duration });
+  const hitsNetMesh = impact !== null &&
+    impact.position[1] <= NET_TOP - 0.05 &&
+    impact.position[1] + BALL_RADIUS >= NET_BOTTOM &&
+    (impact.kind === "mesh" ||
+      (impact.kind === "antenna" && Math.abs(impact.position[2]) <= NET_POLE_Z));
+  if (hitsNetMesh && t >= impact.time) {
+    const sideSign = vx > 0 ? -1 : 1;
+    const rx = NET_X + sideSign * (BALL_RADIUS + 0.03);
+    const ry = clampNum(impact.position[1], BALL_RADIUS, 8);
+    const rz = clampNum(impact.position[2], -3.2 + BALL_RADIUS, 3.2 - BALL_RADIUS);
+    const rvx = -vx * 0.22;
+    const vyAtNet = vy - GRAVITY * impact.time;
+    const rvy = Math.min(vyAtNet * 0.25, 0.8);
+    const rvz = vz * 0.35;
+    const dt = t - impact.time;
+    return [
+      clampNum(rx + rvx * dt, -4.6 + BALL_RADIUS, 6.6 - BALL_RADIUS),
+      clampNum(ry + rvy * dt - 0.5 * GRAVITY * dt * dt, BALL_RADIUS, 8),
+      clampNum(rz + rvz * dt, -3.2 + BALL_RADIUS, 3.2 - BALL_RADIUS),
+    ];
+  }
+  if (t >= duration) {
     return [
       clampNum(ball.target[0], -4.6 + BALL_RADIUS, 6.6 - BALL_RADIUS),
       BALL_RADIUS,
       clampNum(ball.target[2], -3.2 + BALL_RADIUS, 3.2 - BALL_RADIUS),
     ];
   }
-  const t = Math.max(0, elapsedSec);
-  const vx = clampNum(ball.velocity[0], -18, 18);
-  const vy = clampNum(ball.velocity[1], -18, 18);
-  const vz = clampNum(ball.velocity[2], -18, 18);
   return [
     clampNum(ox + vx * t, -4.6 + BALL_RADIUS, 6.6 - BALL_RADIUS),
     clampNum(oy + vy * t - 0.5 * GRAVITY * t * t, BALL_RADIUS, 8),
