@@ -10,7 +10,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: review-routing-${{ github.event.workflow_run.head_sha }}
+  group: review-routing-${{ github.event.workflow_run.id }}
 
 jobs:
   request-review:
