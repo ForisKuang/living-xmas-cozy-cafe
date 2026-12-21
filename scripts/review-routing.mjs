@@ -15,14 +15,17 @@ export async function route(github, repo, run, maintainers, core) {
   if (run.event !== "pull_request" || run.conclusion !== "success" || !run.head_repository) return;
   const { pulls, repos } = github.rest;
   const list = (method, params) => github.paginate(method, { ...repo, ...params, per_page: 100 });
-  // Fork runs can omit pull_requests. Match the full source, not just a shared SHA.
+  if (!run.pull_requests?.length) {
+    core.warning("No verified CI base (common on forks); check review routing manually.");
+    return;
+  }
   const matches = pr =>
     pr.state === "open" && !pr.draft && pr.base.ref === "main" &&
     pr.head.sha === run.head_sha && pr.head.ref === run.head_branch &&
     pr.head.repo?.id === run.head_repository.id;
 
-  for (const summary of await list(pulls.list, { state: "open", base: "main" })) {
-    if (!matches(summary)) continue;
+  for (const summary of run.pull_requests) {
+    if (summary.base?.ref !== "main" || summary.head?.sha !== run.head_sha) continue;
     const params = { pull_number: summary.number };
     const { data: pr } = await pulls.get({ ...repo, ...params });
     if (!matches(pr)) continue;

@@ -49,6 +49,8 @@ Focus findings strictly on real bugs, security/griefing risks, or theme violatio
    non-author for bot-authored or out-of-scope changes. Without an eligible
    reviewer the run warns; it never defaults to the owner. Rerun CI for
    existing PRs after setup or retargeting. Review stacks again against main.
+   If GitHub omits the PR association (common on forks), route manually;
+   the job warns rather than guessing the tested base from the head SHA.
 4. Routing is advisory. Check human-review holds from Autoapprover separately:
    the router sees paths and authors, not semantic verdicts. Neither requests
    nor Shadow results gate GitHub merges. Verify enforced checks and current-head

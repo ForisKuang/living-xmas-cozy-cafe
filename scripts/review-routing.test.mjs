@@ -4,6 +4,7 @@ import { automaticCandidate, route } from "./review-routing.mjs";
 
 const run = {
   event: "pull_request", conclusion: "success", head_sha: "head",
+  pull_requests: [{ number: 1, base: { ref: "main" }, head: { sha: "head" } }],
   head_branch: "feature", head_repository: { id: 10 },
 };
 const pr = {
@@ -33,7 +34,7 @@ async function simulate({ change = {}, event = {}, current = {}, reviews = [],
   const requests = [];
   const warnings = [];
   const pulls = {
-    list: [{ ...pr, ...change, changed_files: undefined }], listReviews: reviews,
+    listReviews: reviews,
     listFiles: [{ filename: file, status: "added" }],
     get: async () => ({ data: { ...pr, ...change, ...current } }),
     requestReviewers: async args => requests.push(args.reviewers),
@@ -66,6 +67,8 @@ test("skips stacks, drafts, mismatched sources, stale heads and duplicate reques
   const review = { user: { id: 2 }, state: "APPROVED", commit_id: "head" };
   for (const args of [
     { change: { base: { ref: "stack" } } }, { change: { draft: true } },
+    { event: { pull_requests: [] } },
+    { event: { pull_requests: [{ ...run.pull_requests[0], base: { ref: "stack" } }] } },
     { event: { head_repository: { id: 11 } } }, { event: { conclusion: "failure" } },
     { current: { head: { ...pr.head, sha: "new" } } }, { reviews: [review] },
     { current: { requested_reviewers: [{ login: "Staff" }] } }, { file: note.filename },
