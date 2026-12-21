@@ -28,6 +28,7 @@ import {
   type VolleyResult,
 } from "../volleyball";
 import { atCooler } from "../water-cooler";
+import { catTrip, chooseVisit, type CatVisit } from "../cafe-cat";
 
 const MAX_EVENT_BYTES = 4096;
 
@@ -133,6 +134,14 @@ export function createNamespaceHandler(): NamespaceHandler {
 
   // Built-in room-scoped namespace hooks.
   registerNamespaceEventHook({
+    namespace: "cafe-cat",
+    beforeBroadcast(ctx, sender, msg) {
+      if (msg.event !== "pet") return { allow: true };
+      return { allow: ctx.roomName === "tavern" && ctx.players.has(sender.id) && catTrip(Date.now()) === null };
+    },
+  });
+
+  registerNamespaceEventHook({
     namespace: "beach",
     beforeValidation(ctx, sender, msg) {
       if (ctx.roomName !== "beach") return "continue";
@@ -210,6 +219,19 @@ export function createNamespaceHandler(): NamespaceHandler {
     namespace: "tavern",
     beforeRateLimit(ctx, _sender, msg) {
       return ctx.roomName === "tavern" && msg.key === "candles" ? "handled" : "continue";
+    },
+  });
+
+  registerNamespaceStateHook({
+    namespace: "cafe-cat",
+    beforePersist(ctx, sender, msg) {
+      if (ctx.roomName !== "tavern" || msg.key !== "visit" || !ctx.players.get(sender.id)?.seatId) {
+        return { allow: false };
+      }
+      const serverTime = Date.now();
+      const previous = ctx.roomState.get(msg.namespace)?.visit as CatVisit | undefined;
+      const visit = chooseVisit(serverTime, previous, ctx.players.values());
+      return visit ? { allow: true, value: visit, serverTime } : { allow: false };
     },
   });
 
