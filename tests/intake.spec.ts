@@ -768,13 +768,9 @@ test("Factory updates stay unread below the fold and only new versions return af
   await expect(menu).not.toHaveAccessibleDescription(/Factory/);
 });
 
-test("Factory updates stay readable while hidden YouTube audio plays on short viewports", async ({ page }) => {
+test("Factory updates stay unobstructed by native ambient audio on short viewports", async ({ page }) => {
   await page.setViewportSize({ width: 460, height: 360 });
   await page.routeWebSocket("**/parties/cozy-room-server/**", () => {});
-  await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({
-    contentType: "text/html",
-    body: '<body>Record<script>window.addEventListener("message", e => { if (JSON.parse(e.data).event === "listening") parent.postMessage({ event: "onReady" }, e.origin); });</script></body>',
-  }));
   await page.addInitScript(key => localStorage.setItem(key, "[41]"), bookmarks);
   const issues = parseIssue({ ...issue, number: 41, title: "Paper stars", labels: ["roadmap", "question"] });
   await page.route("**/api/github/feed", route => route.fulfill({ json: {
@@ -783,8 +779,8 @@ test("Factory updates stay readable while hidden YouTube audio plays on short vi
   await page.goto("/?interactable=record-player");
   const player = page.getByRole("dialog", { name: "Vinyl Record Player" });
   await player.getByRole("button", { name: "Play & Listen" }).click();
-  await expect(page.locator("[data-youtube-player]")).toBeAttached();
-  await expect(page.locator("[data-youtube-player]")).not.toBeInViewport();
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect(page.locator("audio[data-ambient-audio]")).toBeAttached();
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   await menu.click();
   const link = page.getByRole("region", { name: "Factory updates" }).getByRole("link");
