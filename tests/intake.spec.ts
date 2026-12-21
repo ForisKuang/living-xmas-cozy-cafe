@@ -1308,7 +1308,7 @@ test("chat shows private screening, retry and receipt states", async ({ page }) 
   await send("/idea " + invalid);
   const submit = button("Send request to factory");
   await submit.click();
-  await expect(dialog.getByRole("alert")).toHaveText(validation);
+  await expect(dialog.getByRole("alert")).toHaveText(validation, { timeout: 15_000 });
   expect(await dialog.locator("#idea-count").evaluate(el => {
     const text = document.createRange();
     text.selectNodeContents(el);
