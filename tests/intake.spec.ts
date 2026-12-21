@@ -677,26 +677,113 @@ test("Cafe menu shows only live completions and explicit questions for this brow
   await expect(updates).toHaveCount(0);
   await page.screenshot({ path: "smoke-screenshots/cafe-compact.png" });
   await menu.click();
-  await save([41, 42, 42, 44, 999]);
-  await expect(menu).toHaveAccessibleDescription(/2 Factory updates/);
+  await save([41, 42, 42, 44, 45, 999]);
+  await expect(menu).toHaveAccessibleDescription(/3 Factory updates/);
   await menu.click();
   const links = updates.getByRole("link");
   await expect(links).toHaveCount(2);
   await expect(links.first()).toHaveAccessibleName(/Needs your input.*#42.*gingerbread workshop/);
   await expect(links.first()).toHaveAttribute("href", repoUrl + "/issues/42");
-  await expect(links.last()).toHaveAccessibleName(/Shipped.*#41.*paper stars/);
-  await expect(links.last()).toHaveAttribute("href", repoUrl + "/issues/41");
+  await expect(links.last()).toHaveAccessibleName(/Needs your input.*#45/);
+  await expect(menu).toHaveAccessibleDescription(/1 Factory update$/);
   await page.screenshot({ path: "smoke-screenshots/cafe-updates.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: "smoke-screenshots/cafe-updates-phone.png" });
-  await save([41, 42, 45]);
-  await expect(menu).toHaveAccessibleDescription(/3 Factory updates/);
+  await expect(menu).toHaveAccessibleDescription(/1 Factory update$/);
   await updates.locator("summary").click();
   await expect(links).toHaveCount(3);
-  await expect(links.nth(1)).toHaveAccessibleName(/Needs your input.*#45/);
+  await expect(links.last()).toHaveAccessibleName(/Shipped.*#41.*paper stars/);
+  await expect(links.last()).toHaveAttribute("href", repoUrl + "/issues/41");
+  await links.last().scrollIntoViewIfNeeded();
+  await expect(menu).not.toHaveAccessibleDescription(/Factory/);
+  await page.screenshot({ path: "smoke-screenshots/cafe-viewed.png" });
   await save([]);
   await expect(updates).toHaveCount(0);
+  await save([41, 42, 45]);
+  await expect(updates).toBeVisible();
+  await expect(menu).not.toHaveAccessibleDescription(/Factory/);
+  await menu.click();
+  await menu.click();
+  await expect(panel).toBeVisible();
+  await expect(updates).toHaveCount(0);
+  await expect(menu).not.toHaveAccessibleDescription(/Factory/);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("cozy-cafe:factory-seen:v1") ?? "{}"));
+  expect(stored).toEqual({
+    "41:closed": issues[0].updatedAt,
+    "42:open": issues[1].updatedAt,
+    "45:open": issues[4].updatedAt,
+  });
+});
+
+test("Factory updates stay unread below the fold and only new versions return after reload", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 800, height: 410 });
+  await page.routeWebSocket("**/parties/cozy-room-server/**", () => {});
+  await page.addInitScript(key => localStorage.setItem(key, "[41,42]"), bookmarks);
+  const issues = [
+    ...parseIssue({ ...issue, number: 41, title: "Paper stars", labels: ["roadmap", "question"] }),
+    ...parseIssue({ ...issue, number: 42, title: "Gingerbread workshop", labels: ["roadmap"], state: "closed" }),
+  ];
+  await page.route("**/api/github/feed", route => route.fulfill({ json: {
+    ...sampleFeed, sampleIssues: false, issues,
+  } }));
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const links = page.getByRole("region", { name: "Factory updates" }).getByRole("link");
+  await page.goto("/?style=1");
+  await expect(menu).toHaveAccessibleDescription(/2 Factory updates/);
+  await menu.click();
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).not.toBeInViewport();
+  await expect(menu).toHaveAccessibleDescription(/2 Factory updates/);
+  await links.first().scrollIntoViewIfNeeded();
+  await links.last().scrollIntoViewIfNeeded();
+  await expect(menu).not.toHaveAccessibleDescription(/Factory/);
+  await expect(links).toHaveCount(2);
+
+  issues[0] = { ...issues[0], state: "closed", status: "Shipped" };
+  await page.reload();
+  await expect(menu).toHaveAccessibleDescription(/1 Factory update$/);
+  await menu.click();
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toHaveAccessibleName(/Shipped.*#41.*Paper stars/);
+  // Jump past the update so it intersects the menu but is covered by its sticky header.
+  await links.first().evaluate(link => {
+    const menu = link.closest("#cafe-menu")!;
+    menu.scrollTop += link.getBoundingClientRect().top - menu.querySelector("header")!.getBoundingClientRect().top;
+  });
+  await expect(links.first()).toBeInViewport({ ratio: 1 });
+  await expect(menu).toHaveAccessibleDescription(/1 Factory update$/);
+  await links.first().focus();
+  await expect(menu).not.toHaveAccessibleDescription(/Factory/);
+});
+
+test("Factory updates clipped by the stacked video player stay unread until the HUD scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 460, height: 360 });
+  await page.routeWebSocket("**/parties/cozy-room-server/**", () => {});
+  await page.route("https://www.youtube-nocookie.com/embed/**", route => route.fulfill({
+    contentType: "text/html", body: "<body>Record</body>",
+  }));
+  await page.addInitScript(key => localStorage.setItem(key, "[41]"), bookmarks);
+  const issues = parseIssue({ ...issue, number: 41, title: "Paper stars", labels: ["roadmap", "question"] });
+  await page.route("**/api/github/feed", route => route.fulfill({ json: {
+    ...sampleFeed, sampleIssues: false, issues,
+  } }));
+  await page.goto("/?interactable=record-player");
+  const player = page.getByRole("dialog", { name: "Vinyl Record Player" });
+  await player.getByRole("button", { name: "Play & Listen" }).click();
+  await expect(page.locator("[data-youtube-player]")).toBeInViewport();
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  await menu.click();
+  const link = page.getByRole("region", { name: "Factory updates" }).getByRole("link");
+  await link.evaluate(row => {
+    const menu = row.closest("#cafe-menu")!;
+    menu.scrollTop += row.getBoundingClientRect().bottom - menu.getBoundingClientRect().bottom + 5;
+  });
+  await expect(link).not.toBeInViewport({ ratio: 0.5 });
+  await expect(menu).toHaveAccessibleDescription(/1 Factory update$/);
+  await page.locator("[data-youtube-player] + div").evaluate(hud => { hud.scrollTop = hud.scrollHeight; });
+  await expect(link).toBeInViewport({ ratio: 0.5 });
   await expect(menu).not.toHaveAccessibleDescription(/Factory/);
 });
 
