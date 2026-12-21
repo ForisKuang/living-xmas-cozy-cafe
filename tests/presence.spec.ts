@@ -347,8 +347,14 @@ test("client sends periodic heartbeats, closes sockets on pagehide, and reconnec
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect.poll(() => roomSent.some((m) => m.type === "join")).toBe(true);
-  // Keep the first SwiftShader render out of the reconnect timing window.
   await page.waitForFunction(() => !!window.cafeScene);
+  // The scene observer sees submitted draws. Read one pixel to wait for
+  // SwiftShader to finish them before timing the socket lifecycle.
+  await page.getByTestId("world-canvas").locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+    const gl = canvas.getContext("webgl2");
+    if (!gl || gl.isContextLost()) throw new Error("World WebGL context unavailable");
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  });
 
   const pingsBefore = roomSent.filter((m) => m.type === "ping").length;
   await page.clock.fastForward(HEARTBEAT_INTERVAL_MS);
