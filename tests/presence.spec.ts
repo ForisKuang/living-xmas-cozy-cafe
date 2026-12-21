@@ -306,6 +306,7 @@ test("server evicts silent ghost sockets via alarm while keeping away guests who
 
 test("client sends periodic heartbeats, closes sockets on pagehide, and reconnects on bfcache pageshow", async ({ page }) => {
   await page.clock.install();
+  await observeWorld(page);
   const roomSent: ClientMessage[] = [];
   const roomClosed: number[] = [];
   const worldClosed: number[] = [];
@@ -346,6 +347,8 @@ test("client sends periodic heartbeats, closes sockets on pagehide, and reconnec
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect.poll(() => roomSent.some((m) => m.type === "join")).toBe(true);
+  // Keep the first SwiftShader render out of the reconnect timing window.
+  await page.waitForFunction(() => !!window.cafeScene);
 
   const pingsBefore = roomSent.filter((m) => m.type === "ping").length;
   await page.clock.fastForward(HEARTBEAT_INTERVAL_MS);
