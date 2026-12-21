@@ -13,7 +13,14 @@ Only add or edit files inside **`src/content/`** for auto-approved community PRs
 
 Folder slugs must match `^[a-z0-9-]{2,48}$`. You **never** need to edit a central registry file—`pnpm generate:content` auto-discovers every module before `dev`, `typecheck`, and `build`.
 
-### Locked Paths (Require Human Maintainer Approval)
+### Locked Paths (Require Maintainer Authorization to Edit)
+
+Authorization to work on a path is separate from PR review. For assigned
+work, the [approval policy](./APPROVAL_POLICY.md) also permits independent
+automated review of routine client changes with focused tests, focused
+test maintenance and new architecture notes. Protected changes still
+require human review. This does not expand the community plugin zone.
+
 Do **not** edit `party/`, `src/core/`, `src/sdk/`, `src/app/`, `scripts/`, `.github/`, `supabase/`, `tests/`, `package.json`, or root config files unless explicitly asked by the maintainer.
 
 ## Shared Roadmap & Agent Coordination (GitHub Issues)
