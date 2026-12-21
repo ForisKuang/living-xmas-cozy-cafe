@@ -13,14 +13,14 @@ const pr = {
   head: { sha: "head", ref: "feature", repo: { id: 10 } },
   base: { ref: "main", sha: "base" },
 };
-const note = { filename: "docs/architecture/scoping-refactor.md", status: "added" };
-const room = { filename: "src/content/rooms/cafe/index.tsx", status: "modified" };
+const note = { patch: "+text", filename: "docs/architecture/scoping-refactor.md", status: "added" };
+const room = { patch: "+text", filename: "src/content/rooms/cafe/index.tsx", status: "modified" };
 const bot = { type: "Bot", login: "devin-ai-integration[bot]" };
 
 test("only unmixed human candidates go to Autoapprover", () => {
   for (const file of [note, room]) assert.ok(automaticCandidate(pr, [file]));
   for (const files of [
-    [], [room, note], [room, { filename: "party/room.ts", status: "modified" }],
+    [], [{ ...note, patch: undefined }], [room, note], [room, { filename: "party/room.ts", status: "modified" }],
     [{ ...note, status: "modified" }], [{ ...room, status: "removed" }],
     [{ ...room, previous_filename: "scripts/check.mjs" }],
     [{ ...room, filename: "src/content/rooms/cafe/APPROVAL_POLICY.md" }],
@@ -29,13 +29,13 @@ test("only unmixed human candidates go to Autoapprover", () => {
   assert.equal(automaticCandidate({ ...pr, user: bot }, [note]), false);
 });
 
-async function simulate({ machines, change = {}, event = {}, current = {}, reviews = [],
+async function simulate({ mode = "100644", machines, change = {}, event = {}, current = {}, reviews = [],
   file = "src/core/EmoteBar.tsx", pool = "AUTHOR,reader,bot,staff" } = {}) {
   const requests = [];
   const warnings = [];
   const pulls = {
     listReviews: reviews,
-    listFiles: [{ filename: file, status: "added" }],
+    listFiles: [{ filename: file, status: "added", patch: "+text" }],
     get: async () => ({ data: { ...pr, ...change, ...current } }),
     requestReviewers: async args => requests.push(args.reviewers),
   };
@@ -47,7 +47,8 @@ async function simulate({ machines, change = {}, event = {}, current = {}, revie
       },
     }),
   };
-  await route({ rest: { pulls, repos }, paginate: async rows => rows }, {},
+  const git = { getTree: async () => ({ data: { tree: [{ path: file, mode }] } }) };
+  await route({ rest: { pulls, repos, git }, paginate: async rows => rows }, {},
     { ...run, ...event }, pool, { warning: msg => warnings.push(msg), info() {} }, machines);
   return { requests, warnings };
 }
@@ -57,6 +58,7 @@ test("routes protected changes and integration-authored notes to a human writer"
     const change = file === note.filename ? { user: bot } : {};
     assert.deepEqual((await simulate({ file, change, pool: "reader,bot,staff" })).requests, [["staff"]]);
   }
+  assert.deepEqual((await simulate({ file: note.filename, mode: "120000" })).requests, [["staff"]]);
   const machine = await simulate({ file: note.filename, machines: "Author,Service", pool: "service,staff" });
   assert.deepEqual(machine.requests, [["staff"]]);
   const result = await simulate({ pool: "author,reader,bot" });

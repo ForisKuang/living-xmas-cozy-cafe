@@ -1,7 +1,7 @@
 // This filter only decides whom to notify. Autoapprover evaluates the full policy.
 export function automaticCandidate(pr, files) {
   if (pr.user.type !== "User" || !files.length || files.length !== pr.changed_files) return false;
-  if (files.some(f => f.previous_filename)) return false;
+  if (files.some(f => f.previous_filename || !f.patch)) return false;
   return files.every(f =>
     f.status === "added" && /^docs\/architecture\/[a-z0-9]+(-[a-z0-9]+)*\.md$/.test(f.filename)
   ) || files.every(f =>
@@ -9,6 +9,16 @@ export function automaticCandidate(pr, files) {
     /^src\/content\/(rooms|interactables)\/[a-z0-9-]{2,48}\//.test(f.filename) &&
     !/\/(APPROVAL_POLICY|REVIEW|AGENTS|CLAUDE)\.md$/i.test(f.filename)
   );
+}
+
+async function ordinaryFiles(github, repo, pr, files) {
+  // listFiles omits Git modes; a symlink can have a text patch.
+  const { data } = await github.rest.git.getTree({
+    ...repo, tree_sha: pr.head.sha, recursive: "1",
+  });
+  if (data.truncated) return false;
+  const paths = new Set(data.tree.filter(entry => entry.mode === "100644").map(entry => entry.path));
+  return files.every(file => paths.has(file.filename));
 }
 
 function logins(value) {
@@ -34,8 +44,9 @@ export async function route(github, repo, run, maintainers, core, machineAccount
     const params = { pull_number: summary.number };
     const { data: pr } = await pulls.get({ ...repo, ...params });
     if (!matches(pr)) continue;
-    if (!machines.has(pr.user.login.toLowerCase()) &&
-        automaticCandidate(pr, await list(pulls.listFiles, params))) {
+    const files = await list(pulls.listFiles, params);
+    if (!machines.has(pr.user.login.toLowerCase()) && automaticCandidate(pr, files) &&
+        await ordinaryFiles(github, repo, pr, files)) {
       core.info("Automatic review candidate; eligibility is not approval.");
       continue;
     }
