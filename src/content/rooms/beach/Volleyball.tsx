@@ -18,7 +18,6 @@ import { useRallyFeedback } from "./RallyFeedback";
 import { CourtPill } from "./CourtPill";
 import { aimTarget, canDive, findTeammate, onCourt, returnTarget, sameSideBumpTarget, shouldBumpSameSide } from "./aim";
 import { CourtBears, usePractice } from "./Practice";
-import { Scoreboard } from "./Scoreboard";
 import {
   BALL_RADIUS, BLOCK_COOLDOWN_MS, BLOCK_NET_DIST, BLOCK_WINDOW_MS, HIT_COOLDOWN_MS, INITIAL_BALL,
   blockBall, computeRestPosition, launchBall, sampleBallPosition,
@@ -260,7 +259,6 @@ export function BeachVolleyball({ net }: { net: React.RefObject<THREE.PlaneGeome
   const rally = match?.point?.rally ?? ball.rally;
   return (
     <>
-      <Scoreboard match={match} rally={rally} />
       <CourtPill match={match} rally={rally} canHit={canHit} onAction={court.enabled ? handleAction : undefined} />
       {practice.models}
       {match?.ball && <CourtBears match={match} />}

@@ -247,8 +247,8 @@ test("volleyball tips collapse locally without hiding the controls", async ({ pa
   await enter(page, -1.8, -2);
   const dock = page.getByRole("region", { name: "Beach volleyball" });
   const tips = dock.locator("#volleyball-tips");
-  const toggle = dock.getByRole("button", { name: /volleyball tips/ });
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const toggle = dock.getByRole("button", { name: "Volleyball tips" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(tips).toBeVisible();
   const expanded = (await dock.boundingBox())!;
   await toggle.tap();
@@ -257,7 +257,7 @@ test("volleyball tips collapse locally without hiding the controls", async ({ pa
   await expect(dock.getByRole("group", { name: "Volleyball controls" }).getByRole("button")).toHaveCount(6);
   await page.screenshot({ path: "smoke-screenshots/volleyball-compact.png" });
   await page.reload();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(tips).toBeHidden();
   await dock.getByRole("button", { name: "Bump / dive · H" }).tap();
   await expect(dock).toContainText("Rally 1");
@@ -265,7 +265,7 @@ test("volleyball tips collapse locally without hiding the controls", async ({ pa
   await toggle.press("Enter");
   await expect(tips).toBeVisible();
   await page.reload();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(tips).toBeVisible();
   await page.screenshot({ path: "smoke-screenshots/volleyball-tips.png" });
 });
@@ -380,7 +380,7 @@ test("two guests share the hop, set, spike, resting spot, bump, dive and block o
     expect(box.y + box.height).toBeLessThan((await log.boundingBox())!.y);
     await controls.getByRole("button", { name: "Spike" }).tap({ trial: true });
     await chat.blur();
-    for (const [trigger, label] of [["Match", "Join match"], ["Records", "Volleyball records"]]) {
+    for (const [trigger, label] of [["Start match", "Join match"], ["Records", "Volleyball records"]]) {
       await dock.getByRole("button", { name: trigger }).tap();
       const panel = dock.getByRole("group", { name: label });
       await expect(panel).toBeInViewport({ ratio: 1 });
@@ -537,6 +537,9 @@ test("off-court guests keep normal keyboard input and have no volleyball pad", a
   await expect(records).toHaveAttribute("aria-expanded", "true");
   await records.click();
   await expect(records).not.toBeFocused();
+  const tips = page.getByRole("button", { name: "Volleyball tips" });
+  await tips.click();
+  await expect(tips).not.toBeFocused();
   await pauseBeforeWalking(page);
   await page.keyboard.press("Space");
   await page.clock.fastForward(400);
