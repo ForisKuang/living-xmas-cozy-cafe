@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useLayoutEffect } from "react";
 import { useWorldContext } from "@/core/WorldContext";
+import type { CourtSound } from "@/core/soundEffects";
 import type {
   InteractableDefinition,
   RoomDefinition,
@@ -31,7 +32,7 @@ export { useRoomLighting } from "./RoomLighting";
 export { WallLightSwitch } from "./WallLightSwitch";
 export { useRoomLiveState } from "./useRoomLiveState";
 export {
-  NET_X, BALL_RADIUS, GRAVITY, BUMP_REACH, courtSide, serverId, bumpFlight, returnAnchor,
+  NET_X, BALL_RADIUS, GRAVITY, BUMP_REACH, courtSide, serverId, bumpFlight, returnAnchor, contact as volleyContact,
   type BeachMatch, type VolleyResult, type Side as CourtSide, type VolleyBall,
 } from "../../party/volleyball";
 export { MenuSheet, MenuRule, MenuAction, MenuTabs } from "./Menu";
@@ -98,6 +99,7 @@ export function useCozySfx() {
     playConsoleClick: () => playSfx("console"),
     playHologram: () => playSfx("hologram"),
     playVaultChime: () => playSfx("vault"),
+    playCourtSound: (kind: CourtSound, pitch = 1) => playSfx({ kind, pitch }),
   }), [playSfx]);
 }
 
