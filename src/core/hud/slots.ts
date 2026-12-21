@@ -14,7 +14,9 @@ import { Participants } from "../Participants";
 import { VoiceControl } from "../VoiceControl";
 import { PlayerActions, WalkStick } from "../PlayerActions";
 import { StickerPicker } from "../StickerPicker";
-import { useWorldContext } from "../WorldProvider";
+import { useChat } from "../features/chat/ChatProvider";
+import { useNotifications } from "../features/notifications/NotificationsProvider";
+import { useRoomTransport } from "../transport/RoomTransportContext";
 import { useHudUi } from "./HudUiContext";
 import { InteractableSheet } from "./InteractableSheet";
 import { MenuSwitch } from "./MenuSwitch";
@@ -63,7 +65,7 @@ function CharacterPickerSlot() {
 }
 
 function NotificationsSwitchSlot() {
-  const { notifications } = useWorldContext();
+  const { notifications } = useNotifications();
   return React.createElement(MenuSwitch, {
     label: "Browser Notifications",
     ...notifications,
@@ -82,14 +84,14 @@ function PlayerActionsSlot() {
 }
 
 function WalkStickSlot() {
-  const { activeRoom } = useWorldContext();
+  const { activeRoom } = useRoomTransport();
   const { overlayOpen } = useHudUi();
   if (overlayOpen) return null;
   return React.createElement(WalkStick, { key: activeRoom.slug });
 }
 
 function StickerPickerSlot() {
-  const { sendChat } = useWorldContext();
+  const { sendChat } = useChat();
   return React.createElement(StickerPicker, {
     onSend: (stickerId) => sendChat({ stickerId }),
   });

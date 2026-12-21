@@ -13,6 +13,7 @@ import { EmoteBurst } from "./avatars/EmoteBurst";
 import { EmoteMotion } from "./avatars/emotes";
 import { GUEST_SOUND_RADIUS } from "./soundEffects";
 import { useWorldContext } from "./WorldProvider";
+import { useVoice } from "./voice/VoiceProvider";
 import { resolveAvatar } from "./avatars/catalog";
 import { ChatText } from "./Mentions";
 import { TapButton } from "./TapButton";
@@ -52,8 +53,9 @@ export function PlayerAvatar({ player, isSelf, bubble, seat, item, lighterSpark 
   }));
   const {
     subscribeNamespaceEvent, stopEmoteSound, activeRoom, slides, directory, localPlayer, selfPlayer, roomSlug, floor,
-    activeInteractableSlug, activePortalPrompt, setSelectedGuestId, serverNow, voice,
+    activeInteractableSlug, activePortalPrompt, setSelectedGuestId, serverNow,
   } = useWorldContext();
+  const voice = useVoice();
   const canvas = useThree((state) => state.gl.domElement);
   const hovered = useRef(false);
   const Lighter = activeRoom.candleKit?.Lighter;
@@ -97,6 +99,10 @@ export function PlayerAvatar({ player, isSelf, bubble, seat, item, lighterSpark 
       if (senderId !== player.id || !payload || typeof payload !== "object" || !("at" in payload)) return;
       court.brace(payload.at, serverNow());
     });
+    const stopWindup = subscribeNamespaceEvent("beach", "spikeWindup", (payload, { senderId }) => {
+      if (senderId !== player.id || !payload || typeof payload !== "object" || !("at" in payload)) return;
+      court.windupSpike(payload.at, serverNow(), jumpedAt.current);
+    });
     const stopJump = subscribeNamespaceEvent("beach", "jump", (payload, { senderId }) => {
       if (senderId !== player.id) return;
       const now = serverNow();
@@ -109,6 +115,7 @@ export function PlayerAvatar({ player, isSelf, bubble, seat, item, lighterSpark 
       stopJump();
       stopHit();
       stopBlock();
+      stopWindup();
       motion.court = undefined;
     };
   }, [court, player.id, serverNow, subscribeNamespaceEvent, motion]);
@@ -312,7 +319,7 @@ export function PlayerAvatar({ player, isSelf, bubble, seat, item, lighterSpark 
                   className="pointer-events-auto flex cursor-pointer items-center gap-1 rounded-full border border-[#ffdda2] bg-[#432619]/95 px-3 py-1 text-[13px] font-bold text-[#fff5df] shadow-lg whitespace-nowrap select-none transition hover:border-[#fff3c8] hover:bg-[#573322] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff4d9]"
                 >
                   <span className="max-w-[28vw] truncate">{player.name}</span>
-                  {player.voiceEnabled && player.voiceSpeaking && !voice.isPeerMuted(player.id) && (
+                  {voice.isPeerSpeaking(player.id) && (
                     <span aria-label="Speaking" className="inline-block size-2 rounded-full bg-[#79ffe5] shadow-[0_0_6px_#79ffe5]" />
                   )}
                   {guest?.followingYou && <span className="rounded-full bg-[#36624d] px-2 py-0.5 text-[11px] font-semibold text-[#fff4d9]">Following you</span>}
