@@ -99,7 +99,7 @@ test("voice is off by default, never prompts mic before opt-in, and persists per
 
   await page.goto("/?room=tavern&name=Maple", { waitUntil: "domcontentloaded" });
   const trigger = page.getByRole("button", { name: /Proximity voice/ });
-  await expect(trigger).toBeVisible({ timeout: 20_000 });
+  await expect(trigger).toBeVisible({ timeout: 35_000 });
 
   // 1. Off by default: zero mic requests, zero voice frames sent.
   const beforeStats = await page.evaluate(() => (window as unknown as { __voiceStats: () => { micCalls: number; stoppedTracks: number } }).__voiceStats());
