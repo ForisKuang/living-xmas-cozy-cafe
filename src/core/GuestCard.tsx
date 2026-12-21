@@ -10,7 +10,7 @@ import { useWorldContext } from "./WorldProvider";
 export function GuestCard({ onOpenDM }: { onOpenDM: (guestId: string) => void }) {
   const {
     selectedGuestId, setSelectedGuestId, directory, players, roomSlug, rooms,
-    followingGuest, followGuest, stopFollowing, locateGuest,
+    followingGuest, followGuest, stopFollowing, locateGuest, voice,
   } = useWorldContext();
   const card = useRef<HTMLElement>(null);
 
@@ -135,6 +135,16 @@ export function GuestCard({ onOpenDM }: { onOpenDM: (guestId: string) => void })
             onClick={() => locateGuest(guest)}
           >
             Walk to
+          </button>
+        </div>
+        <div className="mt-2">
+          <button
+            type="button"
+            className={`w-full ${voice.isPeerMuted(guest.playerId) ? "menu-action" : "menu-key"}`}
+            aria-pressed={voice.isPeerMuted(guest.playerId)}
+            onClick={() => voice.toggleMutePeer(guest.playerId)}
+          >
+            {voice.isPeerMuted(guest.playerId) ? "Unmute voice" : "Mute voice"}
           </button>
         </div>
         {online && guest.away && (

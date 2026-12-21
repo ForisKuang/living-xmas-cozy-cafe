@@ -81,7 +81,7 @@ interface ParticipantsProps {
 export function Participants({ compact, open, thread, onOpenChange, onThreadChange }: ParticipantsProps) {
   const {
     directory, players, selfId, roomSlug, rooms, connected, locateGuest,
-    followingGuest, followGuest, stopFollowing,
+    followingGuest, followGuest, stopFollowing, voice,
   } = useWorldContext();
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -198,6 +198,14 @@ export function Participants({ compact, open, thread, onOpenChange, onThreadChan
                             close();
                             locateGuest(guest);
                           }}>Locate</button>
+                          <button
+                            type="button"
+                            className={voice.isPeerMuted(guest.playerId) ? "menu-action" : "menu-key"}
+                            aria-pressed={voice.isPeerMuted(guest.playerId)}
+                            onClick={() => voice.toggleMutePeer(guest.playerId)}
+                          >
+                            {voice.isPeerMuted(guest.playerId) ? "Unmute voice" : "Mute voice"}
+                          </button>
                           {online && guest.away && <TapButton guest={guest} directory={directory} />}
                         </div>
                       )}

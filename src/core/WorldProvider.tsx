@@ -19,10 +19,12 @@ import type {
   Gait,
   PlayerState,
   ProfilePatch,
+  ServerMessage,
   SpatialChatMessage,
   Vec3,
   WorldGuest,
 } from "../../party/protocol";
+import { useProximityVoice, type ProximityVoiceState } from "./voice/useProximityVoice";
 import type {
   Consumable,
   InteractableDefinition,
@@ -145,6 +147,7 @@ export interface WorldContextValue {
   nowTick: number;
   soundMuted: boolean;
   setSoundMuted: (muted: boolean) => void;
+  voice: ProximityVoiceState;
   notifications: ReturnType<typeof useBrowserNotifications>["notifications"];
   playSfx: (sound: CozySound) => void;
   stopEmoteSound: (senderId: string) => void;
@@ -771,6 +774,21 @@ function WorldSession({ children, fireplace }: {
       }
     });
 
+    const unsubVoiceState = subscribeMessage("voice_state", (msg) => {
+      if (msg.id === localPlayer.current.id) {
+        patchLocal({ voiceEnabled: msg.enabled, voiceSpeaking: msg.speaking });
+      } else {
+        setOthers((prev) => {
+          const peer = prev[msg.id];
+          if (!peer) return prev;
+          return {
+            ...prev,
+            [msg.id]: { ...peer, voiceEnabled: msg.enabled, voiceSpeaking: msg.speaking },
+          };
+        });
+      }
+    });
+
     return () => {
       unsubOpen();
       unsubClose();
@@ -785,6 +803,7 @@ function WorldSession({ children, fireplace }: {
       unsubLeft();
       unsubChat();
       unsubNsState();
+      unsubVoiceState();
     };
   }, [
     roomReady,
@@ -1082,6 +1101,23 @@ function WorldSession({ children, fireplace }: {
   }, [activeInteractableSlug, activePortalPrompt, departing, localPlayer, floor, stopFollowing, cancelTransition]);
 
   // Resolve deep links before mounting the canvas or exposing a spawn.
+  const subscribeVoiceSignal = useCallback(
+    (handler: (from: string, signal: Extract<ServerMessage, { type: "voice_signal" }>["signal"]) => void) =>
+      subscribeMessage("voice_signal", (msg) => handler(msg.from, msg.signal)),
+    [subscribeMessage],
+  );
+
+  const voice = useProximityVoice({
+    roomSlug: activeRoom.slug,
+    selfId,
+    selfPlayer,
+    players,
+    connected,
+    globalSoundMuted: soundMuted,
+    sendMessage: sendSocket,
+    subscribeSignal: subscribeVoiceSignal,
+  });
+
   if (!room) return null;
 
   const value: WorldContextValue = {
@@ -1108,6 +1144,7 @@ function WorldSession({ children, fireplace }: {
     serverNow,
     soundMuted,
     setSoundMuted,
+    voice,
     notifications,
     playSfx,
     stopEmoteSound,

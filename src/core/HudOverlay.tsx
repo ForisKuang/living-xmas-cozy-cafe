@@ -12,6 +12,7 @@ import { WelcomeCard } from "./WelcomeCard";
 import { GuestGuide, ThingsToTry } from "./GuestGuide";
 import { ChatField, ChatText, chatCommand } from "./Mentions";
 import { Participants } from "./Participants";
+import { VoiceControl } from "./VoiceControl";
 import { GuestCard } from "./GuestCard";
 import { hudPill, hudPillAction } from "./hudStyles";
 import { ModuleErrorBoundary } from "./ModuleErrorBoundary";
@@ -385,6 +386,7 @@ function GuestHud() {
           onOpenChange={setParticipantsOpen}
           onThreadChange={setDmThread}
         />
+        <VoiceControl />
         {spinning && <NowPlaying />}
         <CharacterPicker compact={spinning} />
       </div>

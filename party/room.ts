@@ -47,6 +47,7 @@ import {
   musicBoxIds,
   PROP_COOLDOWN_MS,
   ROOM_SWITCH_CODE,
+  sanitizeVoiceSignal,
 } from "./protocol";
 import type {
   Activity,
@@ -1009,6 +1010,42 @@ export class CozyRoomServer extends Server<Env> {
         }
         this.broadcastMessage({ type: "chat", message: chatMsg });
         await this.persistChatHistory();
+        break;
+      }
+
+      case "voice_state": {
+        const existing = this.players.get(sender.id);
+        if (!existing) return;
+        if (!this.takeCooldown(sender.id + ":voice_state", 150)) return;
+        const enabled = Boolean(msg.enabled);
+        const speaking = enabled && Boolean(msg.speaking);
+        existing.voiceEnabled = enabled;
+        existing.voiceSpeaking = speaking;
+        sender.setState({ ...sender.state, player: existing, seen: Date.now() });
+        this.broadcastMessage({
+          type: "voice_state",
+          id: sender.id,
+          enabled,
+          speaking,
+        });
+        break;
+      }
+
+      case "voice_signal": {
+        const existing = this.players.get(sender.id);
+        if (!existing || !existing.voiceEnabled) return;
+        if (typeof msg.to !== "string" || !msg.to || msg.to === sender.id) return;
+        const targetPlayer = this.players.get(msg.to);
+        if (!targetPlayer || !targetPlayer.voiceEnabled) return;
+        if (!this.takeCooldown(sender.id + ":voice_signal", 30)) return;
+        const signal = sanitizeVoiceSignal(msg.signal);
+        if (!signal) return;
+        for (const conn of this.getConnections<RoomState>()) {
+          if (conn.id === msg.to) {
+            this.send(conn, { type: "voice_signal", from: sender.id, signal });
+            break;
+          }
+        }
         break;
       }
 
