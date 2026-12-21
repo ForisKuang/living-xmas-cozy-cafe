@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { automaticCandidate, route } from "./review-routing.mjs";
+
+const run = {
+  event: "pull_request", conclusion: "success", head_sha: "head",
+  head_branch: "feature", head_repository: { id: 10 },
+};
+const pr = {
+  number: 1, state: "open", draft: false, changed_files: 1,
+  user: { type: "User", login: "Author" }, requested_reviewers: [],
+  head: { sha: "head", ref: "feature", repo: { id: 10 } },
+  base: { ref: "main", sha: "base" },
+};
+const note = { filename: "docs/architecture/scoping-refactor.md", status: "added" };
+const room = { filename: "src/content/rooms/cafe/index.tsx", status: "modified" };
+const bot = { type: "Bot", login: "devin-ai-integration[bot]" };
+
+test("only unmixed human candidates go to Autoapprover", () => {
+  for (const file of [note, room]) assert.ok(automaticCandidate(pr, [file]));
+  for (const files of [
+    [], [room, note], [room, { filename: "party/room.ts", status: "modified" }],
+    [{ ...note, status: "modified" }], [{ ...room, status: "removed" }],
+    [{ ...room, previous_filename: "scripts/check.mjs" }],
+    [{ ...room, filename: "src/content/rooms/cafe/APPROVAL_POLICY.md" }],
+  ]) assert.equal(automaticCandidate({ ...pr, changed_files: files.length }, files), false);
+  assert.equal(automaticCandidate({ ...pr, changed_files: 2 }, [room]), false);
+  assert.equal(automaticCandidate({ ...pr, user: bot }, [note]), false);
+});
+
+async function simulate({ change = {}, event = {}, current = {}, reviews = [],
+  file = "src/core/EmoteBar.tsx", pool = "AUTHOR,reader,bot,staff" } = {}) {
+  const requests = [];
+  const warnings = [];
+  const pulls = {
+    list: [{ ...pr, ...change }], listReviews: reviews,
+    listFiles: [{ filename: file, status: "added" }],
+    get: async () => ({ data: { ...pr, ...change, ...current } }),
+    requestReviewers: async args => requests.push(args.reviewers),
+  };
+  const repos = {
+    getCollaboratorPermissionLevel: async ({ username }) => ({
+      data: {
+        permission: username === "reader" ? "read" : "write",
+        user: { id: 2, type: username === "bot" ? "Bot" : "User" },
+      },
+    }),
+  };
+  await route({ rest: { pulls, repos }, paginate: async rows => rows }, {},
+    { ...run, ...event }, pool, { warning: msg => warnings.push(msg), info() {} });
+  return { requests, warnings };
+}
+
+test("routes protected changes and integration-authored notes to a human writer", async () => {
+  for (const file of ["src/core/EmoteBar.tsx", ".github/workflows/merge-train.yml", note.filename]) {
+    const change = file === note.filename ? { user: bot } : {};
+    assert.deepEqual((await simulate({ file, change, pool: "reader,bot,staff" })).requests, [["staff"]]);
+  }
+  const result = await simulate({ pool: "author,reader,bot" });
+  assert.equal(result.warnings.length, 1);
+  assert.deepEqual(result.requests, []);
+  assert.equal((await simulate({ pool: "" })).warnings.length, 1);
+});
+
+test("skips stacks, drafts, mismatched sources, stale heads and duplicate requests", async () => {
+  const review = { user: { id: 2 }, state: "APPROVED", commit_id: "head" };
+  for (const args of [
+    { change: { base: { ref: "stack" } } }, { change: { draft: true } },
+    { event: { head_repository: { id: 11 } } }, { event: { conclusion: "failure" } },
+    { current: { head: { ...pr.head, sha: "new" } } }, { reviews: [review] },
+    { current: { requested_reviewers: [{ login: "Staff" }] } }, { file: note.filename },
+  ]) assert.deepEqual((await simulate(args)).requests, []);
+  assert.deepEqual((await simulate({ reviews: [{ ...review, commit_id: "old" }] })).requests, [["staff"]]);
+});

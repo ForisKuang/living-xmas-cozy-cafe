@@ -1,0 +1,63 @@
+// This filter only decides whom to notify. Autoapprover evaluates the full policy.
+export function automaticCandidate(pr, files) {
+  if (pr.user.type !== "User" || !files.length || files.length !== pr.changed_files) return false;
+  if (files.some(f => f.previous_filename)) return false;
+  return files.every(f =>
+    f.status === "added" && /^docs\/architecture\/[a-z0-9]+(-[a-z0-9]+)*\.md$/.test(f.filename)
+  ) || files.every(f =>
+    ["added", "modified"].includes(f.status) &&
+    /^src\/content\/(rooms|interactables)\/[a-z0-9-]{2,48}\//.test(f.filename) &&
+    !/\/(APPROVAL_POLICY|REVIEW|AGENTS|CLAUDE)\.md$/i.test(f.filename)
+  );
+}
+
+export async function route(github, repo, run, maintainers, core) {
+  if (run.event !== "pull_request" || run.conclusion !== "success" || !run.head_repository) return;
+  const { pulls, repos } = github.rest;
+  const list = (method, params) => github.paginate(method, { ...repo, ...params, per_page: 100 });
+  // Fork runs can omit pull_requests. Match the full source, not just a shared SHA.
+  const matches = pr =>
+    pr.state === "open" && !pr.draft && pr.base.ref === "main" &&
+    pr.head.sha === run.head_sha && pr.head.ref === run.head_branch &&
+    pr.head.repo?.id === run.head_repository.id;
+
+  for (const pr of await list(pulls.list, { state: "open", base: "main" })) {
+    if (!matches(pr)) continue;
+    const params = { pull_number: pr.number };
+    if (automaticCandidate(pr, await list(pulls.listFiles, params))) {
+      core.info("Automatic review candidate; eligibility is not approval.");
+      continue;
+    }
+
+    const reviews = await list(pulls.listReviews, params);
+    const pool = new Set((maintainers ?? "").toLowerCase().split(/[\s,]+/).filter(Boolean));
+    pool.delete(pr.user.login.toLowerCase());
+    const eligible = new Set();
+    let reviewed = false;
+    for (const username of pool) {
+      const { data } = await repos.getCollaboratorPermissionLevel({ ...repo, username })
+        .catch(error => {
+          if (error.status === 404) return { data: {} };
+          throw error;
+        });
+      if (data.user?.type !== "User" || data.user.id === pr.user.id || !["write", "admin"].includes(data.permission)) continue;
+      if (reviews.some(r => r.user?.id === data.user.id && r.commit_id === pr.head.sha &&
+          ["APPROVED", "CHANGES_REQUESTED"].includes(r.state))) {
+        reviewed = true;
+        break;
+      }
+      eligible.add(username);
+    }
+    if (reviewed) continue;
+    const [reviewer] = eligible;
+    if (!reviewer) {
+      core.warning(`PR #${pr.number}: configure an independent human with write access in REVIEW_MAINTAINERS.`);
+      continue;
+    }
+
+    const { data: current } = await pulls.get({ ...repo, ...params });
+    if (!matches(current) || current.base.sha !== pr.base.sha) continue;
+    if (current.requested_reviewers.some(user => eligible.has(user.login.toLowerCase()))) continue;
+    await pulls.requestReviewers({ ...repo, ...params, reviewers: [reviewer] });
+  }
+}
