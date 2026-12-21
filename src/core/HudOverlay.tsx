@@ -161,12 +161,14 @@ function RoomMenu({ spinning }: { spinning: boolean }) {
 }
 
 function NowPlaying() {
-  const { setActiveInteractableSlug, setActivePortalPrompt } = useWorldContext();
-  const { record, source, listening, soundMuted, musicVolume, updatePrefs } = useVinyl();
+  const { setActiveInteractableSlug, setActivePortalPrompt, selfId, roomState } = useWorldContext();
+  const { record, source, listening, soundMuted, musicVolume, updatePrefs, disco } = useVinyl();
+  const awaitingSong = disco && selfId === "local-guest" && !roomState["arcade-disco"]?.song && !listening;
+  const title = awaitingSong ? "Arcade Disco" : record.title;
   const percent = Math.round(musicVolume * 100);
   // YouTube's native controls can pause the local video independently.
   const caption = source === "youtube" ? "Room platter" : "Now playing";
-  const action = listening ? "Mute record player" : "Unmute record player";
+  const action = (listening ? "Mute " : "Unmute ") + (disco ? "arcade music" : "record player");
   return (
     <div
       role="group"
@@ -175,11 +177,11 @@ function NowPlaying() {
     >
       <button
         type="button"
-        title={record.title}
-        aria-label={`Open Vinyl Record Player · ${record.title}`}
+        title={title}
+        aria-label={awaitingSong ? "Open Arcade Disco" : `Open ${disco ? "Arcade Disco" : "Vinyl Record Player"} · ${title}`}
         onClick={() => {
           setActivePortalPrompt(null);
-          setActiveInteractableSlug("record-player");
+          setActiveInteractableSlug(disco ? "arcade-disco" : "record-player");
         }}
         className="flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-full pr-2 pl-1 text-left hover:text-[#912f27] focus-visible:outline-[#912f27] sm:gap-2.5 sm:pr-3"
       >
@@ -193,7 +195,7 @@ function NowPlaying() {
           <span className="block text-[9px] leading-3 font-bold tracking-[0.14em] text-[#912f27] uppercase max-sm:hidden">
             {listening ? caption : "Muted"} · {percent}%
           </span>
-          <span className="block truncate font-serif text-sm leading-tight font-bold sm:text-[15px]">{record.title}</span>
+          <span className="block truncate font-serif text-sm leading-tight font-bold sm:text-[15px]">{title}</span>
         </span>
       </button>
       <button
@@ -227,11 +229,11 @@ function releasePointerFocus(event: React.MouseEvent<HTMLDivElement>) {
 }
 
 export function HudOverlay() {
-  const { selfPlayer } = useWorldContext();
+  const { selfPlayer, activeRoom } = useWorldContext();
   if (!selfPlayer.name) return <WelcomeCard />;
   return (
     <div className="pointer-events-none absolute inset-0 z-50 flex flex-col-reverse lg:flex-row-reverse [@media(min-width:480px)_and_(max-height:500px)]:flex-row-reverse">
-      <RecordPlayerAudio />
+      <RecordPlayerAudio key={activeRoom.slug} />
       <div className={styles.hudViewport}>
         <GuestHud />
       </div>
