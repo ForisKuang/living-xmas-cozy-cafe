@@ -21,7 +21,7 @@ import { useRallyFeedback } from "./RallyFeedback";
 import { CourtControls } from "./CourtControls";
 import { CourtPill } from "./CourtPill";
 import { aimTarget, canDive, onCourt, returnTarget } from "./aim";
-import { usePractice } from "./Practice";
+import { CourtBears, usePractice } from "./Practice";
 import { Scoreboard } from "./Scoreboard";
 import {
   BALL_RADIUS, INITIAL_BALL, computeRestPosition, launchBall, sampleBallPosition,
@@ -176,6 +176,7 @@ export function BeachVolleyball({ net }: { net: React.RefObject<THREE.PlaneGeome
         <CourtControls enabled={court.enabled} onAction={handleAction} />
       </CourtPill>
       {practice.models}
+      {match?.ball && <CourtBears match={match} />}
       <group ref={paws} visible={false}>
         {[-1, 1].map(side => (
           <mesh key={side} position={[side * 0.16, 0, 0.64]} rotation={[Math.PI / 2, 0, 0]}>
