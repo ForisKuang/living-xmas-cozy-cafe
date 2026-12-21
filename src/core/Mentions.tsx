@@ -35,6 +35,8 @@ export function chatCommand(value: string) {
     if ("argument" in command) {
       const draft = commandDraft(value, command.name);
       if (draft !== undefined) return { target: command.target, draft };
+    } else if (commandDraft(value, command.name)?.toLowerCase() === "mine") {
+      return { target: command.target, section: "mine", draft: undefined };
     } else if (value.trim().toLowerCase() === command.name) {
       return { target: command.target, draft: undefined };
     }

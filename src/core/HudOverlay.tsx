@@ -392,7 +392,7 @@ function GuestHud(props: StyleControl) {
         chatField.current?.setCustomValidity("");
         return;
       }
-      setActiveInteractableSlug(target.slug, command.draft);
+      setActiveInteractableSlug(target.slug, command.section ?? command.draft);
       setChatInput("");
     } else if (chatInput.trim()) {
       if (chatInput.trim() !== "/") sendChat(chatInput);
