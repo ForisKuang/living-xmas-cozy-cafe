@@ -194,6 +194,7 @@ function Arm({ side, activity, model, lift, carrying, drink, motion, lighter }: 
     const sleeveMargin = (model.flippers ? FLIPPER_SLEEVE_BASE_RADIUS : ARM_SLEEVE_BASE_RADIUS) * 0.88;
     pushOutsideFootKeepOut(reach, side, motion.sit, sleeveMargin);
     hand.lerp(reach, 1 - Math.exp(-delta * 24));
+    shoulder.current.y = 0.78 + pose.shrug;
     solveArmIk(shoulder.current, hand, side, elbowPoint, ikScratch, motion.sit, sleeveMargin);
     updateCurvedSleeveGeometry(sleeveGeometry, shoulder.current, elbowPoint, hand, model.flippers);
 
@@ -312,7 +313,7 @@ export const CharacterModel = memo(function CharacterModel({
     body.current.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
     body.current.position.y = 0.009 * breath + 0.043 * (walk + bounce) + sit * 0.17 * pose.hop;
     body.current.rotation.set(
-      0.085 * walk,
+      0.085 * walk + pose.rock,
       Math.cos(phase) * walk * (heldItem ? 0.035 : 0.09) + sit * Math.sin(pose.spin) * 0.54,
       -0.053 * sway - 0.18 * bank + Math.sin(time * 1.96) * sit * 0.024 + pose.lean,
     );
