@@ -84,9 +84,10 @@ test("skips stacks, drafts, mismatched sources, stale heads and duplicate reques
 test("owner must opt in and be the only possible independent writer", async () => {
   const fallback = { writers: ["eambutu"], pool: "Eambutu,staff" };
   assert.deepEqual((await simulate(fallback)).requests, [["eambutu"]]);
+  assert.deepEqual((await simulate({ ...fallback, file: note.filename, mode: "120000" })).requests, [["eambutu"]]);
   assert.deepEqual((await simulate({ pool: fallback.pool })).requests, [["staff"]]);
   for (const override of [
-    { pool: "" }, { file: note.filename }, { change: { user: { type: "User", login: "Eambutu" } } },
+    { file: note.filename, mode: "unknown" }, { pool: "" }, { file: note.filename }, { change: { user: { type: "User", login: "Eambutu" } } },
     { writers: ["eambutu", "other"] }, { current: { requested_teams: [{ slug: "team" }] } },
     { current: { requested_reviewers: [{ login: "other" }] } },
     { reviews: [{ user: { id: 2 }, state: "APPROVED", commit_id: "head" }] },

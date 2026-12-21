@@ -11,14 +11,15 @@ export function automaticCandidate(pr, files, requirePatch = true) {
   );
 }
 
-async function ordinaryFiles(github, repo, pr, files) {
+async function fileKind(github, repo, pr, files) {
   // listFiles omits Git modes; a symlink can have a text patch.
   const { data } = await github.rest.git.getTree({
     ...repo, tree_sha: pr.head.sha, recursive: "1",
   });
-  if (data.truncated) return false;
-  const paths = new Set(data.tree.filter(entry => entry.mode === "100644").map(entry => entry.path));
-  return files.every(file => paths.has(file.filename));
+  const modes = new Map(data.tree.map(entry => [entry.path, entry.mode]));
+  if (files.some(file => ["120000", "160000"].includes(modes.get(file.filename)))) return "protected";
+  if (data.truncated || files.some(file => modes.get(file.filename) !== "100644")) return "unknown";
+  return "ordinary";
 }
 
 function logins(value) {
@@ -46,8 +47,9 @@ export async function route(github, repo, run, maintainers, core, machineAccount
     if (!matches(pr)) continue;
     const files = await list(pulls.listFiles, params);
     const machine = machines.has(pr.user.login.toLowerCase());
-    if (!machine && automaticCandidate(pr, files) &&
-        await ordinaryFiles(github, repo, pr, files)) {
+    const candidate = !machine && automaticCandidate(pr, files, false);
+    const kind = candidate ? await fileKind(github, repo, pr, files) : "unknown";
+    if (kind === "ordinary" && automaticCandidate(pr, files)) {
       core.info("Automatic review candidate; eligibility is not approval.");
       continue;
     }
@@ -68,8 +70,8 @@ export async function route(github, repo, run, maintainers, core, machineAccount
 
     // Listing the owner opts into fallback, never into ordinary rotation.
     const primary = [...pool].find(login => login !== owner && eligible.has(login));
-    const definiteHold = machine || pr.user.type === "Bot" ||
-      (files.length > 0 && files.length === pr.changed_files && !automaticCandidate(pr, files, false));
+    const definiteHold = machine || pr.user.type === "Bot" || kind === "protected" ||
+      (files.length > 0 && files.length === pr.changed_files && !candidate);
     const ownerOnly = pool.has(owner) && eligible.has(owner) && eligible.size === 1 &&
       collaborators.every(user => typeof user.permissions?.push === "boolean");
     const reviewer = primary ?? (ownerOnly && definiteHold ? owner : undefined);
