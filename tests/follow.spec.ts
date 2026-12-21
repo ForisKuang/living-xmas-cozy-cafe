@@ -18,33 +18,41 @@ async function watchSeatedSwitch(page: Page) {
       timeline.push(sample);
     }
   });
-  await page.evaluate((deadline) => {
-    const { recordSeatedSwitch } = window as typeof window & { recordSeatedSwitch: (sample: string) => Promise<void> };
-    const start = performance.now();
-    const veil = document.querySelector<HTMLElement>('[data-testid="room-veil"]');
-    const heading = document.querySelector('h1[aria-labelledby="room-title"]');
+  await page.addInitScript((deadline) => {
+    if (window !== window.top) return;
+    let start: number | undefined;
     let previous = "";
     function sample(event: string) {
-      const text = heading?.querySelector("#room-title")?.textContent;
+      if (start === undefined) return;
+      const text = document.querySelector('h1[aria-labelledby="room-title"] #room-title')?.textContent;
       const title = text === "The Hearth & Mug Tavern" ? "tavern" : text === "Backroom Arcade" ? "arcade" : "unknown";
-      const opacity = veil?.style.opacity;
+      const opacity = document.querySelector<HTMLElement>('[data-testid="room-veil"]')?.style.opacity;
       const room = window.cafePartyWelcomed ?? "pending";
       const welcome = room === "tavern" || room === "arcade" || room === "pending" ? room : "unknown";
       const state = `veil=${opacity === "0" || opacity === "1" ? opacity : "unknown"} title=${title} welcome=${welcome}`;
       if (event !== "change" || state !== previous) {
         previous = state;
+        const { recordSeatedSwitch } = window as typeof window & { recordSeatedSwitch: (sample: string) => Promise<void> };
         void recordSeatedSwitch(`+${Math.round(performance.now() - start)}ms ${event} ${state}`);
       }
     }
-    document.addEventListener("click", (event) => {
+    document.addEventListener("click", function onClick(event) {
       const button = event.target instanceof Element && event.target.closest("button");
+      if (start === undefined) {
+        if (!button || !button.matches('h1 button[aria-label="Menu"]')) return;
+        start = performance.now();
+        sample("armed");
+        return;
+      }
+      document.removeEventListener("click", onClick, true);
       sample(button && button.textContent?.trim() === "Backroom Arcade" ? "arcade-click" : "other-click");
+      const veil = document.querySelector('[data-testid="room-veil"]');
+      const heading = document.querySelector('h1[aria-labelledby="room-title"]');
       const observer = new MutationObserver(() => sample("change"));
       if (veil) observer.observe(veil, { attributes: true, attributeFilter: ["style"] });
       if (heading) observer.observe(heading, { subtree: true, childList: true, characterData: true });
       window.setTimeout(() => observer.disconnect(), deadline);
-    }, { capture: true, once: true });
-    sample("armed");
+    }, true);
   }, ROOM_JOIN_TIMEOUT_MS);
   return timeline;
 }
@@ -93,6 +101,7 @@ test("guest action card, persistent follow across rooms, nearby seating, and sto
   const phillip = await browser.newPage({ viewport: { width: 560, height: 440 } });
 
   try {
+    const timeline = await watchSeatedSwitch(phillip).catch(() => ["observer unavailable"]);
     await page.setViewportSize({ width: 640, height: 400 });
     await visit(page, worker.port, "Kip", "honey-bear", "tavern", [0, 0, 2.2]);
     await visit(phillip, worker.port, "Phillip", "snow-fox", "tavern", [0.8, 0, -1.6]);
@@ -181,12 +190,11 @@ test("guest action card, persistent follow across rooms, nearby seating, and sto
 
     // 5. Phillip switches rooms to Backroom Arcade; Kip follows across the room change.
     await phillip.getByRole("button", { name: "Menu", exact: true }).click();
-    const timeline = await watchSeatedSwitch(phillip).catch(() => ["observer unavailable"]);
     try {
       await phillip.getByRole("button", { name: "Backroom Arcade" }).click();
       await expect(phillip.getByRole("heading", { name: "Backroom Arcade" })).toBeVisible({ timeout: ROOM_JOIN_TIMEOUT_MS });
     } catch (error) {
-      console.error("Seated Arcade switch:", timeline.join(" | "));
+      console.error("Seated Arcade switch:", timeline.join(" | ") || "no samples received");
       throw error;
     }
     await waitForParty(phillip, "arcade");
