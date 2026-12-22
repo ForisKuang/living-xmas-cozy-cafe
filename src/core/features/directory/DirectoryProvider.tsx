@@ -6,8 +6,10 @@ import React, {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { KICKED_CLOSE_CODE } from "../../../../party/protocol";
 import { getPartyHost, useRoomTransport } from "../../transport/RoomTransportContext";
 import { useDirectory } from "./useDirectory";
 import { useModeration } from "../moderation/ModerationProvider";
@@ -30,12 +32,14 @@ export function useDirectoryStore(): DirectoryContextValue {
 }
 
 export function DirectoryProvider({ children }: { children: React.ReactNode }) {
-  const { ticket, subscribeRoomEnter } = useRoomTransport();
+  const { ticket, subscribeClose, subscribeRoomEnter } = useRoomTransport();
   const { ping, notice } = useNotifications();
+  const lastKickNoticeRef = useRef(0);
   const {
     isBlocked,
     isBlockedRef,
     syncCommunityMuted,
+    handleModActionResult,
     registerWorldModerationSender,
   } = useModeration();
   const directory = useDirectory(
@@ -45,8 +49,19 @@ export function DirectoryProvider({ children }: { children: React.ReactNode }) {
     notice,
     isBlockedRef,
     syncCommunityMuted,
+    handleModActionResult,
   );
   const [selectedGuestId, setSelectedGuestId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return subscribeClose((_welcomed, code) => {
+      if (code !== KICKED_CLOSE_CODE) return;
+      const now = Date.now();
+      if (now - lastKickNoticeRef.current < 2_000) return;
+      lastKickNoticeRef.current = now;
+      notice("You were removed from the café by a maintainer. Please wait a few minutes before rejoining.");
+    });
+  }, [notice, subscribeClose]);
 
   useEffect(() => {
     registerWorldModerationSender(directory.sendModeration);

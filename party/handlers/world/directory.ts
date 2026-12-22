@@ -1,5 +1,6 @@
 import type { WorldConnection, WorldContext, WorldFeatureHandler } from "../../dispatch";
 import { ROOM_JOIN_TIMEOUT_MS } from "../../protocol/common";
+import { KICKED_CLOSE_CODE, KICKED_CLOSE_REASON } from "../../protocol/moderation";
 import type { WorldGuest, WorldTicket } from "../../protocol/world";
 import { KEY_RE, KNOWN_ROOMS } from "../../storage";
 
@@ -57,6 +58,23 @@ export function createDirectoryHandler(): DirectoryHandler {
     socket.setState({ ...state, id, revision, nextSync: now + 300, pending: undefined, checking: token });
     const profile = await ctx.getRoomProfile(roomSlug, playerId, token);
     if (!profile || socket.state?.revision !== revision || socket.readyState !== WebSocket.OPEN) return;
+    if (
+      ctx.isKicked?.(
+        profile.visitorId,
+        socket.state?.hasClientIp !== false ? socket.state?.ipHash : undefined,
+      )
+    ) {
+      ctx.removeGuest(socket);
+      socket.close(KICKED_CLOSE_CODE, KICKED_CLOSE_REASON);
+      if (ctx.kickRoomPlayer) {
+        try {
+          await ctx.kickRoomPlayer(roomSlug, playerId, token);
+        } catch {
+          // Ignore if the room socket already closed.
+        }
+      }
+      return;
+    }
     // Claim the verified room connection atomically after the RPC. Two
     // concurrent registrations must never get separate IDs for one visit.
     for (const peer of ctx.sockets.values()) {
