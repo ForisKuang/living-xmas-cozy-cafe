@@ -323,7 +323,11 @@ export function BeachVolleyball({ net }: { net: React.RefObject<THREE.PlaneGeome
   );
   return (
     <>
-      <CourtPill match={match} rally={rally} sideTouches={freeSideTouches} canHit={canHit} canBlock={canBlock} onAction={court.enabled ? handleAction : undefined} />
+      <CourtPill
+        match={match} rally={rally} sideTouches={freeSideTouches}
+        canHit={court.enabled && canHit} canBlock={court.enabled && canBlock}
+        onAction={court.showControls ? handleAction : undefined}
+      />
       {practice.models}
       {match?.ball && <CourtBears match={match} />}
       <group ref={blockShield} name="block-shield" visible={false}>

@@ -49,7 +49,11 @@ export function CourtControls({ scopeRef, scored, serving = false, rally, showTi
         { id: "send", label: actionLabel("Send", "G", " over"), ariaLabel: "Send over · G", disabled: !canInRallyHit },
         { id: "block", label: actionLabel("Block", "L"), ariaLabel: "Block", disabled: !canBlock },
       ]} />
-      {!scored && <p id="volleyball-tips" hidden={!showTips} className="mt-1 [@media(max-height:500px)]:hidden">Set, jump by the net to spike or block</p>}
+      {!scored && (
+        <p id="volleyball-tips" hidden={!showTips} className="mt-1 [@media(max-height:500px)]:hidden">
+          {canAct ? "Set, jump by the net to spike or block" : "Step inside the court lines to play"}
+        </p>
+      )}
     </div>
   );
 }
