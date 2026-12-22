@@ -584,6 +584,44 @@ test("validateStickerBody accepts valid stickers and rejects mixed or unknown pa
   expect(validateStickerBody({ text: "hello" })).toBeNull();
 });
 
+test("a skater's pending first step onto the ice arrives before their trick", async () => {
+  const { ctx, broadcasts } = createFakeRoomContext("skating-rink");
+  const { dispatch } = createRoomDispatcher();
+  const { conn } = createFakeRoomConnection("jun");
+  await dispatch(ctx, conn, { type: "join", name: "Jun", gait: "skate", position: [0, 0, 2.5] });
+  ctx.flushPlayer(conn.id);
+  broadcasts.length = 0;
+  ctx.players.get(conn.id)!.position = [0, 0, 2.3];
+  ctx.relayPlayer(conn.id, false);
+  expect(ctx.hasPendingRelay(conn.id)).toBe(true);
+  await dispatch(ctx, conn, { type: "ns_event", namespace: "skating-rink", event: "trick", payload: "jump" });
+  expect(broadcasts.map(({ msg }) => msg)).toMatchObject([
+    { type: "player_updated", player: { position: [0, 0, 2.3] } },
+    { type: "ns_event", senderId: conn.id, payload: "jump" },
+  ]);
+  expect(ctx.hasPendingRelay(conn.id)).toBe(false);
+});
+
+test("tricks reject invalid IDs and limit all moves together per skater", async () => {
+  const { ctx, broadcasts } = createFakeRoomContext("skating-rink");
+  const { dispatch } = createRoomDispatcher();
+  const jun = createFakeRoomConnection("jun").conn;
+  const pip = createFakeRoomConnection("pip").conn;
+  const trick = { type: "ns_event", namespace: "skating-rink", event: "trick", payload: "spin" } as const;
+  await dispatch(ctx, jun, { type: "join", name: "Jun", gait: "skate" });
+  await dispatch(ctx, pip, { type: "join", name: "Pip" });
+  await dispatch(ctx, pip, trick);
+  await dispatch(ctx, pip, { type: "set_gait", gait: "skate" });
+  await dispatch(ctx, jun, { ...trick, payload: "unknown" });
+  await dispatch(ctx, jun, trick);
+  await dispatch(ctx, jun, { ...trick, payload: "jump" });
+  await dispatch(ctx, pip, { ...trick, payload: "axel" });
+  expect(broadcasts.filter(({ msg }) => msg.type === "ns_event")).toMatchObject([
+    { msg: { senderId: "jun", payload: "spin" } },
+    { msg: { senderId: "pip", payload: "axel" } },
+  ]);
+});
+
 test("namespace handler enforces shared rate limit before emote cooldown and delegates hooks", async () => {
   const { ctx, broadcasts } = createFakeRoomContext("tavern");
   const alice = createFakeRoomConnection("alice");

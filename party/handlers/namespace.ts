@@ -1,6 +1,7 @@
 import type { RoomConnection, RoomContext, RoomFeatureHandler } from "../dispatch";
 import type { ServerMessage } from "../protocol";
 import { isConsoleCommand } from "../protocol/common";
+import { skateTrickIds, TRICK_MS } from "../protocol/emotes";
 import {
   DISCO_COOLDOWN_MS,
   DISCO_LEAD_MS,
@@ -196,6 +197,24 @@ export function createNamespaceHandler(): NamespaceHandler {
     namespace: "skating-rink",
     beforeRateLimit(_ctx, _sender, msg) {
       return msg.key === "hockey" ? "handled" : "continue";
+    },
+  });
+
+  registerNamespaceEventHook({
+    namespace: "skating-rink",
+    onClose(ctx, connId) {
+      ctx.clearCooldown(`trick:${connId}`);
+    },
+    beforeBroadcast(ctx, sender, msg) {
+      if (msg.event !== "trick") return { allow: true };
+      const player = ctx.players.get(sender.id);
+      if (ctx.roomName !== "skating-rink" || player?.gait !== "skate" || player.seatId) return { allow: false };
+      if (!skateTrickIds.some(id => id === msg.payload) || !ctx.takeCooldown(`trick:${sender.id}`, TRICK_MS)) {
+        return { allow: false };
+      }
+      // Observers check the sender's position on receipt, including the first step onto ice.
+      if (ctx.hasPendingRelay(sender.id)) ctx.flushPlayer(sender.id);
+      return { allow: true };
     },
   });
 

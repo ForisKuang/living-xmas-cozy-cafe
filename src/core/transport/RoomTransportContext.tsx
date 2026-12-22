@@ -39,6 +39,7 @@ const KILL_SWITCH_TIMEOUT_MS = 10_000;
 
 function immediateAvatarCue(namespace: string, event: string) {
   return (namespace === EMOTE_NAMESPACE && event === EMOTE_EVENT) ||
+    (namespace === "skating-rink" && event === "trick") ||
     (namespace === "idea-intake" && event === "wisp");
 }
 
