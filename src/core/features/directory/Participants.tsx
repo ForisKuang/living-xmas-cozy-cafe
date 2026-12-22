@@ -261,11 +261,11 @@ export function Participants({ compact, open, thread, onOpenChange, onThreadChan
                           }}>Locate</button>
                           <button
                             type="button"
-                            className={voice.isPeerMuted(guest.playerId) ? "menu-action" : "menu-key"}
-                            aria-pressed={voice.isPeerMuted(guest.playerId)}
-                            onClick={() => voice.toggleMutePeer(guest.playerId)}
+                            className={voice.isPeerMuted(guest.playerId, guest.visitorId) ? "menu-action" : "menu-key"}
+                            aria-pressed={voice.isPeerMuted(guest.playerId, guest.visitorId)}
+                            onClick={() => voice.toggleMutePeer(guest.playerId, guest.visitorId)}
                           >
-                            {voice.isPeerMuted(guest.playerId) ? "Unmute voice" : "Mute voice"}
+                            {voice.isPeerMuted(guest.playerId, guest.visitorId) ? "Unmute voice" : "Mute voice"}
                           </button>
                           {guest.roomSlug === roomSlug && (
                             <SnowballButton target={players[guest.playerId]} close={close} />

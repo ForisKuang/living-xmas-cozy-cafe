@@ -125,6 +125,37 @@ export function saveMutedVoiceIds(ids: Iterable<string>): void {
   }
 }
 
+function cleanMuteId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= 128 ? trimmed : null;
+}
+
+/**
+ * The key a voice mute is saved under: the guest's durable visitorId, which
+ * survives their reloads and room changes, or the room connection id for a
+ * guest without one. Mirrors how chat Block picks its key.
+ */
+export function voiceMuteKey(peerId: string, visitorId?: string | null): string | null {
+  return cleanMuteId(visitorId) ?? cleanMuteId(peerId);
+}
+
+/** True when the guest is muted by visitorId, or by an older connection-id entry. */
+export function isVoiceMuted(muted: ReadonlySet<string>, peerId: string, visitorId?: string | null): boolean {
+  const key = voiceMuteKey(peerId, visitorId);
+  const legacy = cleanMuteId(peerId);
+  return Boolean((key && muted.has(key)) || (legacy && muted.has(legacy)));
+}
+
+/** Mute by durable key, or unmute every saved form of this guest. */
+export function toggleVoiceMute(current: readonly string[], peerId: string, visitorId?: string | null): string[] {
+  const key = voiceMuteKey(peerId, visitorId);
+  if (!key) return [...current];
+  const forms = new Set([key, cleanMuteId(peerId)].filter((id): id is string => Boolean(id)));
+  if (current.some((id) => forms.has(id))) return current.filter((id) => !forms.has(id));
+  return [key, ...current].slice(0, MAX_STORED_MUTES);
+}
+
 export function toggleMutedVoiceId(current: readonly string[], peerId: string): string[] {
   const trimmed = peerId.trim();
   if (!trimmed) return [...current];

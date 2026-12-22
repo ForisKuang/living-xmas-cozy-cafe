@@ -18,7 +18,8 @@ import {
   loadVoiceSettings,
   saveMutedVoiceIds,
   saveVoiceSettings,
-  toggleMutedVoiceId,
+  isVoiceMuted,
+  toggleVoiceMute,
 } from "./proximityVoice";
 import {
   type AudioOutputDevice,
@@ -63,8 +64,9 @@ export interface ProximityVoiceState {
   setMuteAll: (muted: boolean) => void;
   setVolume: (volume: number) => void;
   setPttActive: (active: boolean) => void;
-  toggleMutePeer: (peerId: string) => void;
-  isPeerMuted: (peerId: string) => boolean;
+  /** Pass the guest's visitorId when known so the mute survives their reloads and room changes. */
+  toggleMutePeer: (peerId: string, visitorId?: string | null) => void;
+  isPeerMuted: (peerId: string, visitorId?: string | null) => boolean;
   startMicTest: () => Promise<void>;
   stopMicTest: () => void;
   setOutputDeviceId: (deviceId: string) => void;
@@ -140,13 +142,19 @@ export function useProximityVoice({
   mutedIdsRef.current = mutedIds;
   const isPeerBlockedRef = useRef(isPeerBlocked);
   isPeerBlockedRef.current = isPeerBlocked;
-  const isPeerSilencedRef = useCallback(
-    (peerId: string) => mutedIdsRef.current.has(peerId) || Boolean(isPeerBlockedRef.current?.(peerId)),
-    [],
-  );
-
   const playersRef = useRef(players);
   playersRef.current = players;
+  const isPeerSilencedRef = useCallback(
+    (peerId: string) =>
+      isVoiceMuted(mutedIdsRef.current, peerId, playersRef.current[peerId]?.visitorId) ||
+      Boolean(isPeerBlockedRef.current?.(peerId)),
+    [],
+  );
+  // Re-apply gains when a muted guest rejoins under a new connection id.
+  const peerVisitorKey = Object.values(players)
+    .map((p) => p.id + ":" + (p.visitorId ?? ""))
+    .sort()
+    .join("|");
   const selfPlayerRef = useRef(selfPlayer);
   selfPlayerRef.current = selfPlayer;
   const globalMutedRef = useRef(globalSoundMuted);
@@ -1222,7 +1230,7 @@ export function useProximityVoice({
       const dist = peer ? avatarDistance(selfPos, peer.position) : Infinity;
       const targetGain = computeVoiceGain(
         dist,
-        mutedIds.has(peerId) || Boolean(isPeerBlocked?.(peerId)),
+        isVoiceMuted(mutedIds, peerId, peer?.visitorId) || Boolean(isPeerBlocked?.(peerId)),
         globalSoundMuted,
         muteAll,
         volume,
@@ -1234,19 +1242,21 @@ export function useProximityVoice({
         entry.audioEl.muted = targetGain <= VOICE_SILENCE_THRESHOLD;
       }
     }
-  }, [blockedIds, globalSoundMuted, isPeerBlocked, muteAll, mutedIds, volume]);
+  }, [blockedIds, globalSoundMuted, isPeerBlocked, muteAll, mutedIds, peerVisitorKey, volume]);
 
-  const toggleMutePeer = useCallback((peerId: string) => {
+  const toggleMutePeer = useCallback((peerId: string, visitorId?: string | null) => {
+    const durable = visitorId ?? playersRef.current[peerId]?.visitorId;
     setMutedList((prev) => {
-      const next = toggleMutedVoiceId(prev, peerId);
+      const next = toggleVoiceMute(prev, peerId, durable);
       saveMutedVoiceIds(next);
       return next;
     });
   }, []);
 
   const isPeerMuted = useCallback(
-    (peerId: string) => mutedIds.has(peerId) || Boolean(isPeerBlocked?.(peerId)),
-    [mutedIds, isPeerBlocked],
+    (peerId: string, visitorId?: string | null) =>
+      isVoiceMuted(mutedIds, peerId, visitorId ?? players[peerId]?.visitorId) || Boolean(isPeerBlocked?.(peerId)),
+    [mutedIds, isPeerBlocked, players],
   );
 
   return {
