@@ -104,7 +104,13 @@ export function sanitizeQuestionSnippet(body: unknown, limit = 160): string {
   return truncateSnippet(full, limit);
 }
 
-function* trustedComments(comments: unknown) {
+// Extra screening for replies shown verbatim, not an intake rule for guest ideas.
+function promotionalReply(text: string) {
+  const words = fold(text).replace(/[^\p{L}\p{N}]+/gu, " ");
+  return /\b(?:sponsored(?: in part)? by|paid partnership|(?:coupon|referral) ?codes?)\b/.test(words);
+}
+
+function* trustedComments(comments: unknown, preferQuestion = false) {
   if (!Array.isArray(comments)) return;
   const candidates: { row: Record<string, unknown>; time: number }[] = [];
   for (const entry of comments) {
@@ -120,7 +126,12 @@ function* trustedComments(comments: unknown) {
     const author = record(row.user) ? clean(row.user.login, 64) : "";
     if (!author || unsafe(author)) continue;
     const full = clean(stripQuestionMarkdown(row.body), 2000);
-    if (!full || unsafePublicText(full)) continue;
+    if (!full) continue;
+    if (unsafePublicText(full) || promotionalReply(full)) {
+      // Only an explicit input label can keep an earlier question active.
+      if (preferQuestion) continue;
+      return;
+    }
     yield { row, time, author, full };
   }
 }
@@ -135,7 +146,7 @@ export function parseDecisionNote(comments: unknown, item: RoadmapItem): Roadmap
 
 export function parseTrustedQuestion(comments: unknown, requireQuestionMark = false): AttentionQuestion | undefined {
   let fallback: AttentionQuestion | undefined;
-  for (const { row, time, author, full } of trustedComments(comments)) {
+  for (const { row, time, author, full } of trustedComments(comments, !requireQuestionMark)) {
     const hasQuestion = full.includes("?");
     if (requireQuestionMark && !hasQuestion) return undefined;
     const rawUrl = typeof row.html_url === "string" ? row.html_url : "";

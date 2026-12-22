@@ -3,7 +3,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { once } from "node:events";
 import { unstable_dev } from "wrangler";
 import type { DirectionalLight } from "three";
-import { parseHealth, parseIssue, parsePull, parseRecentCi, pullChecks } from "../src/app/api/github/feed/parse";
+import { parseDecisionNote, parseHealth, parseIssue, parsePull, parseRecentCi, parseTrustedQuestion, pullChecks, unsafeVisitorText } from "../src/app/api/github/feed/parse";
 import { clearInstallationTokenCache } from "../src/app/api/github/intake/auth";
 import { feedCache } from "../src/app/api/github/feed/cache";
 import { GET } from "../src/app/api/github/feed/route";
@@ -709,6 +709,27 @@ test("E takes the basement hatch to the upstairs mat and back", async ({ page })
   }
 });
 
+test("Factory triage screens advertising even in trusted replies", () => {
+  const owner = { user: { login: "eambutu" }, author_association: "OWNER", updated_at: "2026-12-20T13:00:00Z" };
+  const item = sampleFeed.issues[0];
+  for (const body of [
+    "Sponsored by Acme Coffee.", "Use coupon code WINTER.", "Use coupon-code WINTER.",
+    "Sponsored in part by Acme Coffee.", "Use coupon codes WINTER and SNOW at checkout.",
+  ]) {
+    expect(parseDecisionNote([{ ...owner, body }], item)).toBeUndefined();
+    expect(parseTrustedQuestion([{ ...owner, body: body + " Interested?" }])).toBeUndefined();
+  }
+  expect(unsafeVisitorText("Add a coupon code spam filter to the tavern chat")).toBe(false);
+  const replies = [
+    { ...owner, updated_at: "2026-12-20T11:00:00Z", body: "Which filter?" },
+    { ...owner, body: "Approved. The coupon code spam filter is ready." },
+  ];
+  expect(parseDecisionNote(replies, item)).toBeUndefined();
+  expect(parseTrustedQuestion(replies, true)).toBeUndefined();
+  expect(parseTrustedQuestion(replies, false)?.snippet).toBe("Which filter?");
+  expect(parseDecisionNote([{ ...owner, body: "Approved for the café." }], item)?.snippet).toBe("Approved for the café.");
+});
+
 test("Factory triage counts visitor decisions and orders declines by closure, not edits", () => {
   const idea = {
     title: "Winter lights", labels: ["intake"], state: "open", updated_at: "2026-12-20T13:00:00Z",
@@ -758,6 +779,34 @@ test("Factory triage counts visitor decisions and orders declines by closure, no
   }
   expect(triageSummary({ ...feed, issues: [] }).Declined).toEqual([]);
   expect(triageSummary({ ...feed, sampleIssues: true })).toEqual({ Held: [], Pending: [], Accepted: [], Declined: [] });
+});
+
+test("Factory triage distinguishes product waits from activity updates and conditional releases", () => {
+  const notes = [
+    "On hold. Do not start until the hold is lifted.",
+    "Waiting for final approval.",
+    "Waiting for approval of the new room.",
+    "On hold. If QA approves, the hold is lifted.",
+    "Waiting for approval from the build lead.",
+    "Waiting for approval by the test coordinator before launch.",
+    "Waiting for final approval from the owner of the design system.",
+    "Awaiting input validation tests before merging.",
+    "Waiting for approval before launch is no longer required.",
+    "Holding a playtest tomorrow.",
+    "On hold initially, but we’re no longer on hold.",
+    "Waiting for final approval from the CI bot.",
+    "Waiting for final approval from the build pipeline.",
+    "Waiting for final approval from the CI check suite.",
+    "Waiting for approval by the integration test workflow.",
+  ];
+  const issues = notes.map((snippet, number) => ({
+    ...sampleFeed.issues[0], number: number + 1, labels: ["roadmap"], state: "open" as const,
+    status: "In Progress" as const, dependsOn: [], triageNote: { author: "Factory", snippet, url: repoUrl },
+  }));
+  const feed = { ...sampleFeed, sampleIssues: false, issues, pulls: [] };
+  expect(triageSummary(feed).Held).toEqual(issues.slice(0, 7));
+  expect(triageSummary(feed).Accepted).toEqual(issues.slice(7));
+  expect(attentionItems(feed).map(item => item.issue)).toEqual(issues.slice(0, 7));
 });
 
 test("Factory attention separates dependencies, input requests, triage, and work queued for a builder", () => {
