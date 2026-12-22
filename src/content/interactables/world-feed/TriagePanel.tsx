@@ -1,15 +1,22 @@
 import { cleanIdeaTitle, MenuRule, type Change, type RoadmapItem } from "@sdk";
 import type { Feed } from "./factory";
+import { attentionSteps, ownerLabel } from "./attentionHelp";
 import { attentionItems, triageSummary } from "./triage";
 
 function IssueRow({ issue, reasons }: { issue: Change | RoadmapItem; reasons?: string[] }) {
   const note = "area" in issue ? issue.triageNote ?? issue.attentionQuestion : undefined;
+  const steps = reasons ? attentionSteps(reasons) : [];
   return (
     <a className="menu-row" href={issue.url} target="_blank" rel="noopener noreferrer">
       <span className="min-w-0">
         <span className="mr-2 font-mono text-xs text-[var(--berry)]">#{issue.number}</span>
         <strong>{cleanIdeaTitle(issue.title)}</strong>
         {reasons && <span className="mt-1 block text-xs font-semibold text-[var(--berry)]">{reasons.join(" · ")}</span>}
+        {steps.map(step => (
+          <span key={step.owner + step.next} className="factory-next-step mt-1 block text-xs" data-owner={step.owner}>
+            <strong>{ownerLabel[step.owner]}.</strong> {step.next}
+          </span>
+        ))}
         {note ? <span className="menu-note mt-1 block">{note.author}: {note.snippet}</span>
           : !reasons && <span className="menu-aside block">No public note in this feed.</span>}
       </span>
@@ -24,7 +31,7 @@ export function TriagePanel({ feed, attention }: { feed: Feed; attention: boolea
     return (
       <>
         <MenuRule>Needs attention</MenuRule>
-        <p className="menu-note">Based on public updates. Open an issue for the latest details.</p>
+        <p className="menu-note">Based on public updates. Each item says who it is waiting on. You only need to act on items waiting on whoever suggested them, and only if that was you.</p>
         {feed.sampleIssues && <p className="menu-aside">Live issue data is unavailable.</p>}
         {items.length ? items.map(({ issue, reasons }) => <IssueRow key={issue.number} issue={issue} reasons={reasons} />)
           : !feed.sampleIssues && <p className="menu-aside">Nothing waiting for attention in this feed.</p>}
