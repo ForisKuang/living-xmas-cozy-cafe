@@ -14,7 +14,7 @@ import { factoryHealth } from "../src/content/interactables/world-feed/health";
 import { ALL_INTERACTABLES, ALL_ROOMS } from "../src/generated-content";
 import { buildFloor, canStand, doorwayArrival, stationRoute, toWorld, walk } from "../src/core/floor";
 import { sortMail, transfers } from "../src/content/interactables/factory-floor/mail";
-import { RELOAD_SNAPSHOT_KEY } from "../src/core/reloadSnapshot";
+import { RELOAD_SNAPSHOT_KEY } from "../src/core/features/presence/reloadSnapshot";
 import { repoUrl, repository, sampleFeed, type WorldFeed } from "../src/sdk/worldFeed";
 import { connectToParty, observeWorld, project, waitForParty, watchRender } from "./world";
 

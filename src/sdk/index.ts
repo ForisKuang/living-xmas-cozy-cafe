@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useLayoutEffect, useState } fr
 import { useWorldContext } from "@/core/WorldContext";
 import { useMovement } from "@/core/features/movement/MovementProvider";
 import { BEACH_HOP_MS, beachHopHeight, onBeachCourt, onBeachSand } from "./beachCourt";
-import type { CourtSound } from "@/core/soundEffects";
+import type { CourtSound } from "@/core/features/notifications/soundEffects";
 import type {
   InteractableDefinition,
   RoomDefinition,
