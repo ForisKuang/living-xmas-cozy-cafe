@@ -33,6 +33,9 @@ export { isConsoleCommand, type ConsoleCommand } from "../../party/protocol";
 export { atCooler, waterCooler } from "../../party/water-cooler";
 export { MAX_CLICKS as DISCO_MAX_CLICKS, discoPopTime, discoRadius, readDiscoBall } from "../../party/disco-ball";
 export { snowman } from "../../party/snowman";
+export {
+  RINK, GOAL_HALF_WIDTH, PUCK_RADIUS, hockeyAim, hockeyCooling, hockeyTeam, onHockeyIce, puckAt, type Hockey, type HockeyTeam,
+} from "../../party/hockey";
 export { gapSpots as tavernGapSpots, tavernSurfaces } from "../../party/tavern-layout";
 export { useWorldFeed, usePrompters, confirmIntake } from "./useWorldFeed";
 export { useBookmarkedIssues } from "./useBookmarkedIssues";
